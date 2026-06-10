@@ -76,4 +76,26 @@ export const DB = {
     a.download = `badget-backup-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
   },
+  async importData(json: string): Promise<{ imported: number; skipped: number }> {
+    await ensureDb();
+    const parsed = JSON.parse(json);
+    const incoming: Registro[] = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.registros)
+      ? parsed.registros
+      : [];
+    if (!incoming.length) throw new Error('El archivo no contiene registros válidos');
+    const existing = await this.all();
+    const existingIds = new Set(existing.map(r => r.id));
+    let imported = 0;
+    let skipped = 0;
+    const store = tx('registros', 'readwrite');
+    for (const r of incoming) {
+      if (!r.id || !r.name || !r.type) { skipped++; continue; }
+      if (existingIds.has(r.id)) { skipped++; continue; }
+      await p(store.add({ ...r, importedAt: new Date().toISOString() }));
+      imported++;
+    }
+    return { imported, skipped };
+  },
 };

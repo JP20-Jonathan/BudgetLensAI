@@ -18,6 +18,7 @@ interface StoreCtx {
   toasts: Toast[];
   toast: (msg: string, type?: 'ok' | 'err' | 'warn') => void;
   exportData: () => Promise<void>;
+  importData: (json: string) => Promise<void>;
 }
 
 const Ctx = createContext<StoreCtx | null>(null);
@@ -62,8 +63,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toast('Datos exportados');
   }, [toast]);
 
+  const importData = useCallback(async (json: string) => {
+    try {
+      const { imported, skipped } = await DB.importData(json);
+      await refresh();
+      if (imported > 0) {
+        toast(`✅ ${imported} registro${imported !== 1 ? 's' : ''} importado${imported !== 1 ? 's' : ''}${skipped > 0 ? ` (${skipped} omitido${skipped !== 1 ? 's' : ''})` : ''}`);
+      } else {
+        toast(`Todos los registros ya existían (${skipped} omitidos)`, 'warn');
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Error al importar', 'err');
+    }
+  }, [refresh, toast]);
+
   return (
-    <Ctx.Provider value={{ registros, loading, refresh, addRegistro, updateRegistro, deleteRegistro, toasts, toast, exportData }}>
+    <Ctx.Provider value={{ registros, loading, refresh, addRegistro, updateRegistro, deleteRegistro, toasts, toast, exportData, importData }}>
       {children}
       <Toasts toasts={toasts} />
     </Ctx.Provider>

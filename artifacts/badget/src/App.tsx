@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { StoreProvider, useStore } from './lib/store';
 import type { Registro, RecordType } from './lib/constants';
 import BgCanvas from './components/BgCanvas';
@@ -20,9 +20,22 @@ const PAGE_TITLES: Record<Page, string> = {
 };
 
 function AppInner() {
-  const { registros, loading, addRegistro, updateRegistro, deleteRegistro, toast, exportData } = useStore();
+  const { registros, loading, addRegistro, updateRegistro, deleteRegistro, toast, exportData, importData } = useStore();
   const [page, setPage] = useState<Page>('dashboard');
   const [modalOpen, setModalOpen] = useState(false);
+  const importRef = useRef<HTMLInputElement>(null);
+
+  const handleImportFile = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const json = ev.target?.result as string;
+      importData(json);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  }, [importData]);
   const [editingRecord, setEditingRecord] = useState<Registro | null>(null);
   const [defaultType, setDefaultType] = useState<RecordType>('fijo');
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -91,6 +104,14 @@ function AppInner() {
         <div className="topbar">
           <span className="topbar-title">{PAGE_TITLES[page]}</span>
           <div className="topbar-actions">
+            <input
+              ref={importRef}
+              type="file"
+              accept=".json,application/json"
+              style={{ display: 'none' }}
+              onChange={handleImportFile}
+            />
+            <button className="icon-btn" title="Importar JSON" onClick={() => importRef.current?.click()}>📥</button>
             <button className="icon-btn" title="Exportar datos" onClick={exportData}>📤</button>
             <button className="icon-btn" title="Nuevo registro" onClick={() => openNew('fijo')}>✚</button>
           </div>
