@@ -1,44 +1,62 @@
-# [Project name]
+# Badget
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Personal budget tracker — a dark glassmorphic web app for tracking monthly expenses, income, and budget breakdowns with charts.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/badget run dev` — run the frontend (port auto-assigned)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Required env: `DATABASE_URL` — Postgres connection string (not used yet; app uses IndexedDB)
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Frontend: React + Vite + Tailwind (dark theme via custom CSS vars)
+- Charts: Recharts (PieChart, BarChart, AreaChart, RadarChart)
+- Persistence: IndexedDB (via custom DB helper, no backend needed)
+- API: Express 5 (scaffolded, not yet used)
+- DB: PostgreSQL + Drizzle ORM (scaffolded, not yet used)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/badget/src/` — all frontend code
+- `artifacts/badget/src/lib/constants.ts` — CATS (categories with emojis), FREQS, types
+- `artifacts/badget/src/lib/utils.ts` — fCOP formatter, number parser, date helpers
+- `artifacts/badget/src/lib/db.ts` — IndexedDB wrapper
+- `artifacts/badget/src/lib/store.tsx` — React context / state management + toasts
+- `artifacts/badget/src/pages/` — Dashboard, Gastos, Presupuesto, Ingresos
+- `artifacts/badget/src/components/` — Sidebar, AddModal, ExpenseItem, BgCanvas, ConfirmDialog
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- **IndexedDB for persistence** — no backend needed for a personal finance tool; data lives in the browser.
+- **Custom dark CSS theme** — uses CSS custom properties (`--bg0`, `--t1`, `--blue`, etc.) instead of Tailwind defaults, matching the original dark glassmorphic design.
+- **Live number formatting** — `formatAmountInput()` strips non-digits and re-formats with `toLocaleString('es-CO')` on every keystroke.
+- **Recharts for charts** — PieChart/BarChart/AreaChart/RadarChart across Dashboard, Presupuesto, and Ingresos pages.
+- **React context** for global state (`StoreProvider`) — wraps the whole app and exposes registros, CRUD operations, and toast notifications.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Dashboard with stat cards (fijos, variables, ingresos, balance), donut distribution chart, recent entries, upcoming payments, and category bar chart
+- Gastos page with filter tabs (all/fijo/variable/imprevisto/ingreso) and full CRUD
+- Presupuesto page with stacked bar chart and radar chart by category
+- Ingresos page with area chart (income evolution) and income CRUD
+- Add/Edit modal with type selector, frequency picker (semanal/quincenal/mensual/anual/custom), live amount formatting, range support for variable expenses
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Spanish UI throughout
+- Colombian peso formatting (es-CO locale, no decimal places)
+- Dark theme only
+- Emoji category icons (not generic icons)
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- `formatAmountInput()` strips all non-digit characters before formatting — keep this consistent across all amount inputs
+- The `monthlyCost()` utility normalizes all frequency types to a monthly equivalent for dashboard totals
+- CSS custom variables define the entire dark theme — do not use Tailwind color utilities for the main layout
 
 ## Pointers
 
