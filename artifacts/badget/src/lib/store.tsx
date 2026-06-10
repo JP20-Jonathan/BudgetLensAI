@@ -18,6 +18,7 @@ interface StoreCtx {
   addRegistro: (data: Omit<Registro, 'id' | 'createdAt'>) => Promise<void>;
   updateRegistro: (data: Registro) => Promise<void>;
   deleteRegistro: (id: number) => Promise<void>;
+  bulkDeleteRegistros: (ids: number[]) => Promise<void>;
   markPaid: (id: number) => Promise<void>;
   addCard: (data: Omit<Card, 'id' | 'createdAt'>) => Promise<void>;
   updateCard: (data: Card) => Promise<void>;
@@ -102,6 +103,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await refresh();
   }, [registros, refresh, toast]);
 
+  const bulkDeleteRegistros = useCallback(async (ids: number[]) => {
+    await Promise.all(ids.map(id => DB.del(id)));
+    await refresh();
+  }, [refresh]);
+
   const addCard = useCallback(async (data: Omit<Card, 'id' | 'createdAt'>) => {
     await DB.addCard(data);
     await refresh();
@@ -139,7 +145,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={{
       registros, cards, loading, refresh,
-      addRegistro, updateRegistro, deleteRegistro, markPaid,
+      addRegistro, updateRegistro, deleteRegistro, bulkDeleteRegistros, markPaid,
       addCard, updateCard, deleteCard,
       toasts, toast, exportData, importData,
     }}>

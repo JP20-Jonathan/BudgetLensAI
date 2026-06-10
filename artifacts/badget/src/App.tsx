@@ -15,29 +15,25 @@ import { daysUntil } from './lib/utils';
 type Page = 'dashboard' | 'gastos' | 'presupuesto' | 'ingresos' | 'tarjetas';
 
 const PAGE_TITLES: Record<Page, string> = {
-  dashboard:  'Dashboard',
-  gastos:     'Mis Gastos',
-  presupuesto:'Presupuesto',
-  ingresos:   'Ingresos',
-  tarjetas:   'Mis Tarjetas',
+  dashboard: 'Dashboard', gastos: 'Mis Gastos',
+  presupuesto: 'Presupuesto', ingresos: 'Ingresos', tarjetas: 'Mis Tarjetas',
 };
 
 function AppInner() {
   const {
     registros, cards, loading,
-    addRegistro, updateRegistro, deleteRegistro, markPaid,
+    addRegistro, updateRegistro, deleteRegistro, bulkDeleteRegistros, markPaid,
     toast, exportData, importData,
   } = useStore();
 
-  const [page, setPage]                 = useState<Page>('dashboard');
-  const [modalOpen, setModalOpen]       = useState(false);
-  const [editingRecord, setEditing]     = useState<Registro | null>(null);
-  const [defaultType, setDefaultType]   = useState<RecordType>('fijo');
-  const [confirmOpen, setConfirmOpen]   = useState(false);
-  const [confirmId, setConfirmId]       = useState<number | null>(null);
-  const importRef                       = useRef<HTMLInputElement>(null);
+  const [page, setPage]               = useState<Page>('dashboard');
+  const [modalOpen, setModalOpen]     = useState(false);
+  const [editingRecord, setEditing]   = useState<Registro | null>(null);
+  const [defaultType, setDefaultType] = useState<RecordType>('fijo');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmId, setConfirmId]     = useState<number | null>(null);
+  const importRef                     = useRef<HTMLInputElement>(null);
 
-  /* count overdue / due-soon for sidebar badge */
   const pendingCount = registros.filter(r =>
     r.type !== 'ingreso' && !r.paid && !r.noDate && r.date && daysUntil(r.date) <= 0
   ).length;
@@ -94,46 +90,26 @@ function AppInner() {
   return (
     <>
       <BgCanvas />
-      <Sidebar
-        page={page}
-        onPage={setPage}
-        onNew={() => openNew('fijo')}
-        count={registros.length}
-        pendingCount={pendingCount}
-      />
+      <Sidebar page={page} onPage={setPage} onNew={() => openNew('fijo')} count={registros.length} pendingCount={pendingCount} />
       <div className="main">
         <div className="topbar">
           <span className="topbar-title">{PAGE_TITLES[page]}</span>
           <div className="topbar-actions">
             <input ref={importRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={handleImportFile} />
-            <button className="icon-btn" title="Importar JSON"  onClick={() => importRef.current?.click()}>📥</button>
+            <button className="icon-btn" title="Importar JSON" onClick={() => importRef.current?.click()}>📥</button>
             <button className="icon-btn" title="Exportar datos" onClick={exportData}>📤</button>
             <button className="icon-btn" title="Nuevo registro" onClick={() => openNew('fijo')}>✚</button>
           </div>
         </div>
 
-        {page === 'dashboard' && (
-          <Dashboard registros={registros} cards={cards} onEdit={openEdit} onDelete={openDelete} onTogglePaid={markPaid} onNew={() => openNew('fijo')} />
-        )}
-        {page === 'gastos' && (
-          <Gastos registros={registros} cards={cards} onEdit={openEdit} onDelete={openDelete} onTogglePaid={markPaid} onNew={() => openNew('fijo')} />
-        )}
+        {page === 'dashboard'   && <Dashboard registros={registros} cards={cards} onEdit={openEdit} onDelete={openDelete} onTogglePaid={markPaid} onNew={() => openNew('fijo')} />}
+        {page === 'gastos'      && <Gastos registros={registros} cards={cards} onEdit={openEdit} onDelete={openDelete} onBulkDelete={bulkDeleteRegistros} onTogglePaid={markPaid} onNew={() => openNew('fijo')} />}
         {page === 'presupuesto' && <Presupuesto registros={registros} />}
-        {page === 'ingresos' && (
-          <Ingresos registros={registros} onNew={openNew} onEdit={openEdit} onDelete={openDelete} />
-        )}
-        {page === 'tarjetas' && <Tarjetas registros={registros} />}
+        {page === 'ingresos'    && <Ingresos registros={registros} onNew={openNew} onEdit={openEdit} onDelete={openDelete} />}
+        {page === 'tarjetas'    && <Tarjetas registros={registros} />}
       </div>
 
-      <AddModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onSave={handleSave}
-        onUpdate={handleUpdate}
-        editing={editingRecord}
-        defaultType={defaultType}
-        cards={cards}
-      />
+      <AddModal open={modalOpen} onClose={() => setModalOpen(false)} onSave={handleSave} onUpdate={handleUpdate} editing={editingRecord} defaultType={defaultType} cards={cards} />
       <ConfirmDialog
         open={confirmOpen}
         title={`¿Eliminar "${confirmName}"?`}
@@ -146,9 +122,5 @@ function AppInner() {
 }
 
 export default function App() {
-  return (
-    <StoreProvider>
-      <AppInner />
-    </StoreProvider>
-  );
+  return <StoreProvider><AppInner /></StoreProvider>;
 }

@@ -8,6 +8,9 @@ interface Props {
   onTogglePaid?: (id: number) => void;
   cards?: Card[];
   compact?: boolean;
+  selectMode?: boolean;
+  selected?: boolean;
+  onSelect?: (id: number) => void;
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -20,27 +23,41 @@ function daysUntilLocal(dateStr: string) {
   return Math.round((d.getTime() - t.getTime()) / 86400000);
 }
 
-export default function ExpenseItem({ r, onEdit, onDelete, onTogglePaid, cards, compact }: Props) {
+export default function ExpenseItem({ r, onEdit, onDelete, onTogglePaid, cards, compact, selectMode, selected, onSelect }: Props) {
   const amt = r.minAmount && r.maxAmount
     ? `$${fCOP(r.minAmount)}–$${fCOP(r.maxAmount)}`
     : `$${fCOP(r.amount)}`;
 
   const linkedCard = cards?.find(c => c.id === r.cardId);
-  const isExpense = r.type !== 'ingreso';
-  const isPaid = r.paid === true;
-  const isOverdue = isExpense && !isPaid && !r.noDate && r.date && daysUntilLocal(r.date) < 0;
+  const isExpense  = r.type !== 'ingreso';
+  const isPaid     = r.paid === true;
+  const isOverdue  = isExpense && !isPaid && !r.noDate && !!r.date && daysUntilLocal(r.date) < 0;
+
+  function handleRowClick() {
+    if (selectMode && onSelect) onSelect(r.id);
+  }
 
   return (
-    <div className={`expense-item${isPaid ? ' ei-paid' : ''}${isOverdue ? ' ei-overdue' : ''}`}>
+    <div
+      className={`expense-item${isPaid ? ' ei-paid' : ''}${isOverdue ? ' ei-overdue' : ''}${selectMode ? ' selectable' : ''}${selected ? ' is-selected' : ''}`}
+      onClick={selectMode ? handleRowClick : undefined}
+      style={selectMode ? { cursor: 'pointer' } : undefined}
+    >
+      {/* Select checkbox */}
+      {selectMode && (
+        <div className={`select-cb${selected ? ' checked' : ''}`}>
+          {selected ? '✓' : ''}
+        </div>
+      )}
 
       {/* Paid toggle */}
-      {onTogglePaid && isExpense && (
+      {!selectMode && onTogglePaid && isExpense && (
         <button
           className={`paid-toggle${isPaid ? ' is-paid' : ''}`}
           onClick={() => onTogglePaid(r.id)}
           title={isPaid ? 'Marcar como pendiente' : 'Marcar como pagado'}
         >
-          {isPaid ? '✅' : (isOverdue ? '⚠️' : '⬜')}
+          {isPaid ? '✅' : isOverdue ? '⚠️' : '⬜'}
         </button>
       )}
 
@@ -69,10 +86,10 @@ export default function ExpenseItem({ r, onEdit, onDelete, onTogglePaid, cards, 
       </div>
 
       <div className={`ei-amount${r.type === 'ingreso' ? ' income' : ''}`}>
-        {r.type === 'ingreso' ? '+' : '-'}{amt}
+        {r.type === 'ingreso' ? '+' : '−'}{amt}
       </div>
 
-      {!compact && (
+      {!compact && !selectMode && (
         <div className="ei-actions">
           <button className="btn btn-ghost btn-sm btn-icon" onClick={() => onEdit(r.id)} title="Editar">✏️</button>
           <button className="btn btn-danger btn-sm btn-icon" onClick={() => onDelete(r.id)} title="Eliminar">🗑️</button>
