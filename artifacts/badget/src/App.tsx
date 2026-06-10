@@ -9,64 +9,55 @@ import Dashboard from './pages/Dashboard';
 import Gastos from './pages/Gastos';
 import Presupuesto from './pages/Presupuesto';
 import Ingresos from './pages/Ingresos';
+import Tarjetas from './pages/Tarjetas';
+import { daysUntil } from './lib/utils';
 
-type Page = 'dashboard' | 'gastos' | 'presupuesto' | 'ingresos';
+type Page = 'dashboard' | 'gastos' | 'presupuesto' | 'ingresos' | 'tarjetas';
 
 const PAGE_TITLES: Record<Page, string> = {
-  dashboard: 'Dashboard',
-  gastos: 'Mis Gastos',
-  presupuesto: 'Presupuesto',
-  ingresos: 'Ingresos',
+  dashboard:  'Dashboard',
+  gastos:     'Mis Gastos',
+  presupuesto:'Presupuesto',
+  ingresos:   'Ingresos',
+  tarjetas:   'Mis Tarjetas',
 };
 
 function AppInner() {
-  const { registros, loading, addRegistro, updateRegistro, deleteRegistro, toast, exportData, importData } = useStore();
-  const [page, setPage] = useState<Page>('dashboard');
-  const [modalOpen, setModalOpen] = useState(false);
-  const importRef = useRef<HTMLInputElement>(null);
+  const {
+    registros, cards, loading,
+    addRegistro, updateRegistro, deleteRegistro, markPaid,
+    toast, exportData, importData,
+  } = useStore();
 
-  const handleImportFile = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const json = ev.target?.result as string;
-      importData(json);
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  }, [importData]);
-  const [editingRecord, setEditingRecord] = useState<Registro | null>(null);
-  const [defaultType, setDefaultType] = useState<RecordType>('fijo');
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [page, setPage]                 = useState<Page>('dashboard');
+  const [modalOpen, setModalOpen]       = useState(false);
+  const [editingRecord, setEditing]     = useState<Registro | null>(null);
+  const [defaultType, setDefaultType]   = useState<RecordType>('fijo');
+  const [confirmOpen, setConfirmOpen]   = useState(false);
+  const [confirmId, setConfirmId]       = useState<number | null>(null);
+  const importRef                       = useRef<HTMLInputElement>(null);
+
+  /* count overdue / due-soon for sidebar badge */
+  const pendingCount = registros.filter(r =>
+    r.type !== 'ingreso' && !r.paid && !r.noDate && r.date && daysUntil(r.date) <= 0
+  ).length;
 
   const openNew = useCallback((type: RecordType = 'fijo') => {
-    setEditingRecord(null);
-    setDefaultType(type);
-    setModalOpen(true);
+    setEditing(null); setDefaultType(type); setModalOpen(true);
   }, []);
 
-  const openEdit = useCallback(async (id: number) => {
+  const openEdit = useCallback((id: number) => {
     const r = registros.find(x => x.id === id);
-    if (r) {
-      setEditingRecord(r);
-      setDefaultType(r.type);
-      setModalOpen(true);
-    }
+    if (r) { setEditing(r); setDefaultType(r.type); setModalOpen(true); }
   }, [registros]);
 
-  const openDelete = useCallback((id: number) => {
-    setConfirmId(id);
-    setConfirmOpen(true);
-  }, []);
+  const openDelete = useCallback((id: number) => { setConfirmId(id); setConfirmOpen(true); }, []);
 
   const handleDelete = useCallback(async () => {
     if (confirmId === null) return;
     await deleteRegistro(confirmId);
     toast('Registro eliminado', 'warn');
-    setConfirmOpen(false);
-    setConfirmId(null);
+    setConfirmOpen(false); setConfirmId(null);
   }, [confirmId, deleteRegistro, toast]);
 
   const handleSave = useCallback(async (data: Omit<Registro, 'id' | 'createdAt'>) => {
@@ -78,6 +69,15 @@ function AppInner() {
     await updateRegistro(data);
     toast(`"${data.name}" actualizado`);
   }, [updateRegistro, toast]);
+
+  const handleImportFile = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => importData(ev.target?.result as string);
+    reader.readAsText(file);
+    e.target.value = '';
+  }, [importData]);
 
   const confirmName = confirmId ? registros.find(r => r.id === confirmId)?.name || '' : '';
 
@@ -99,36 +99,30 @@ function AppInner() {
         onPage={setPage}
         onNew={() => openNew('fijo')}
         count={registros.length}
+        pendingCount={pendingCount}
       />
       <div className="main">
         <div className="topbar">
           <span className="topbar-title">{PAGE_TITLES[page]}</span>
           <div className="topbar-actions">
-            <input
-              ref={importRef}
-              type="file"
-              accept=".json,application/json"
-              style={{ display: 'none' }}
-              onChange={handleImportFile}
-            />
-            <button className="icon-btn" title="Importar JSON" onClick={() => importRef.current?.click()}>📥</button>
+            <input ref={importRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={handleImportFile} />
+            <button className="icon-btn" title="Importar JSON"  onClick={() => importRef.current?.click()}>📥</button>
             <button className="icon-btn" title="Exportar datos" onClick={exportData}>📤</button>
             <button className="icon-btn" title="Nuevo registro" onClick={() => openNew('fijo')}>✚</button>
           </div>
         </div>
 
         {page === 'dashboard' && (
-          <Dashboard registros={registros} onEdit={openEdit} onDelete={openDelete} onNew={() => openNew('fijo')} />
+          <Dashboard registros={registros} cards={cards} onEdit={openEdit} onDelete={openDelete} onTogglePaid={markPaid} onNew={() => openNew('fijo')} />
         )}
         {page === 'gastos' && (
-          <Gastos registros={registros} onEdit={openEdit} onDelete={openDelete} onNew={() => openNew('fijo')} />
+          <Gastos registros={registros} cards={cards} onEdit={openEdit} onDelete={openDelete} onTogglePaid={markPaid} onNew={() => openNew('fijo')} />
         )}
-        {page === 'presupuesto' && (
-          <Presupuesto registros={registros} />
-        )}
+        {page === 'presupuesto' && <Presupuesto registros={registros} />}
         {page === 'ingresos' && (
           <Ingresos registros={registros} onNew={openNew} onEdit={openEdit} onDelete={openDelete} />
         )}
+        {page === 'tarjetas' && <Tarjetas registros={registros} />}
       </div>
 
       <AddModal
@@ -138,6 +132,7 @@ function AppInner() {
         onUpdate={handleUpdate}
         editing={editingRecord}
         defaultType={defaultType}
+        cards={cards}
       />
       <ConfirmDialog
         open={confirmOpen}

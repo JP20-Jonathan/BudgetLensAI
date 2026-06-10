@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { DB } from './db';
-import type { Registro } from './constants';
+import type { Registro, Card } from './constants';
+import { FREQS } from './constants';
+import { monthKey } from './utils';
 
 interface Toast {
   id: number;
@@ -10,11 +12,16 @@ interface Toast {
 
 interface StoreCtx {
   registros: Registro[];
+  cards: Card[];
   loading: boolean;
   refresh: () => Promise<void>;
   addRegistro: (data: Omit<Registro, 'id' | 'createdAt'>) => Promise<void>;
   updateRegistro: (data: Registro) => Promise<void>;
   deleteRegistro: (id: number) => Promise<void>;
+  markPaid: (id: number) => Promise<void>;
+  addCard: (data: Omit<Card, 'id' | 'createdAt'>) => Promise<void>;
+  updateCard: (data: Card) => Promise<void>;
+  deleteCard: (id: number) => Promise<void>;
   toasts: Toast[];
   toast: (msg: string, type?: 'ok' | 'err' | 'warn') => void;
   exportData: () => Promise<void>;
@@ -23,20 +30,29 @@ interface StoreCtx {
 
 const Ctx = createContext<StoreCtx | null>(null);
 
+function addFreqDays(dateStr: string, freq: string, customDays?: number | null): string {
+  const d = new Date(dateStr + 'T12:00:00');
+  const days = freq === 'custom' ? (customDays || 30) : (FREQS[freq]?.days ?? 30);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [registros, setRegistros] = useState<Registro[]>([]);
+  const [cards, setCards] = useState<Card[]>([]);
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const toast = useCallback((msg: string, type: 'ok' | 'err' | 'warn' = 'ok') => {
     const id = Date.now();
     setToasts(t => [...t, { id, msg, type }]);
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3200);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3800);
   }, []);
 
   const refresh = useCallback(async () => {
-    const all = await DB.all();
-    setRegistros(all.sort((a, b) => b.createdAt > a.createdAt ? 1 : -1));
+    const [all, allCards] = await Promise.all([DB.all(), DB.allCards()]);
+    setRegistros(all.sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1)));
+    setCards(allCards);
   }, []);
 
   useEffect(() => {
@@ -55,6 +71,49 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const deleteRegistro = useCallback(async (id: number) => {
     await DB.del(id);
+    await refresh();
+  }, [refresh]);
+
+  const markPaid = useCallback(async (id: number) => {
+    const r = registros.find(x => x.id === id);
+    if (!r) return;
+    const now = new Date().toISOString();
+    await DB.put({ ...r, paid: true, paidAt: now });
+
+    /* For recurring records, create the next occurrence */
+    const isRecurring = r.type === 'fijo' || r.type === 'variable';
+    const recurrable = r.frequency && r.frequency !== 'unico' && !r.noDate;
+    if (isRecurring && recurrable && r.date) {
+      const nextDate = addFreqDays(r.date, r.frequency, r.customDays);
+      const nextMonth = monthKey(new Date(nextDate + 'T12:00:00'));
+      await DB.add({
+        ...r,
+        id: undefined as unknown as number,
+        createdAt: undefined as unknown as string,
+        paid: false,
+        paidAt: null,
+        date: nextDate,
+        month: nextMonth,
+      });
+      toast(`✅ Pagado. Próximo: ${nextDate.split('-').reverse().join('/')}`);
+    } else {
+      toast('✅ Marcado como pagado');
+    }
+    await refresh();
+  }, [registros, refresh, toast]);
+
+  const addCard = useCallback(async (data: Omit<Card, 'id' | 'createdAt'>) => {
+    await DB.addCard(data);
+    await refresh();
+  }, [refresh]);
+
+  const updateCard = useCallback(async (data: Card) => {
+    await DB.putCard(data);
+    await refresh();
+  }, [refresh]);
+
+  const deleteCard = useCallback(async (id: number) => {
+    await DB.delCard(id);
     await refresh();
   }, [refresh]);
 
@@ -78,7 +137,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [refresh, toast]);
 
   return (
-    <Ctx.Provider value={{ registros, loading, refresh, addRegistro, updateRegistro, deleteRegistro, toasts, toast, exportData, importData }}>
+    <Ctx.Provider value={{
+      registros, cards, loading, refresh,
+      addRegistro, updateRegistro, deleteRegistro, markPaid,
+      addCard, updateCard, deleteCard,
+      toasts, toast, exportData, importData,
+    }}>
       {children}
       <Toasts toasts={toasts} />
     </Ctx.Provider>

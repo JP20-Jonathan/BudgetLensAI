@@ -1,21 +1,21 @@
-type Page = 'dashboard' | 'gastos' | 'presupuesto' | 'ingresos';
+type Page = 'dashboard' | 'gastos' | 'presupuesto' | 'ingresos' | 'tarjetas';
 
 interface Props {
   page: Page;
   onPage: (p: Page) => void;
   onNew: () => void;
   count: number;
+  pendingCount: number;
 }
 
-export default function Sidebar({ page, onPage, onNew, count }: Props) {
-  const nav = (p: Page, icon: string, label: string, badge?: number) => (
-    <button
-      className={`nav-btn ${page === p ? 'active' : ''}`}
-      onClick={() => onPage(p)}
-    >
+export default function Sidebar({ page, onPage, onNew, count, pendingCount }: Props) {
+  const nav = (p: Page, icon: string, label: string, badge?: number, badgeColor?: string) => (
+    <button className={`nav-btn ${page === p ? 'active' : ''}`} onClick={() => onPage(p)}>
       <span className="ni">{icon}</span>
       <span>{label}</span>
-      {badge !== undefined && <span className="nav-badge">{badge}</span>}
+      {badge !== undefined && badge > 0 && (
+        <span className="nav-badge" style={badgeColor ? { background: badgeColor } : undefined}>{badge}</span>
+      )}
     </button>
   );
 
@@ -28,7 +28,7 @@ export default function Sidebar({ page, onPage, onNew, count }: Props) {
 
       <div className="sb-nav">
         <div className="sb-section-label">Principal</div>
-        {nav('dashboard', '📊', 'Dashboard')}
+        {nav('dashboard', '📊', 'Dashboard', pendingCount > 0 ? pendingCount : undefined, '#f87171')}
         {nav('gastos', '📋', 'Mis Gastos', count)}
 
         <div className="sb-section-label">Registrar</div>
@@ -41,13 +41,8 @@ export default function Sidebar({ page, onPage, onNew, count }: Props) {
         {nav('presupuesto', '📈', 'Presupuesto')}
         {nav('ingresos', '💰', 'Ingresos')}
 
-        <div className="sb-section-label">Próximamente</div>
-        <button className="nav-btn" style={{ opacity: 0.4, cursor: 'default' }}>
-          <span className="ni">🏦</span><span>Tarjetas</span>
-        </button>
-        <button className="nav-btn" style={{ opacity: 0.4, cursor: 'default' }}>
-          <span className="ni">⚡</span><span>Imprevistos</span>
-        </button>
+        <div className="sb-section-label">Finanzas</div>
+        {nav('tarjetas', '🏦', 'Tarjetas')}
       </div>
 
       <div className="sb-footer">

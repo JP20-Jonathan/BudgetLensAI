@@ -1,24 +1,49 @@
-import type { Registro } from '../lib/constants';
+import type { Registro, Card } from '../lib/constants';
 import { fCOP, getCatEmoji, getCatName, fDate } from '../lib/utils';
 
 interface Props {
   r: Registro;
   onEdit: (id: number) => void;
   onDelete: (id: number) => void;
+  onTogglePaid?: (id: number) => void;
+  cards?: Card[];
   compact?: boolean;
 }
 
 const TYPE_LABELS: Record<string, string> = {
-  fijo: 'Fijo', variable: 'Variable', imprevisto: 'Imprevisto', ingreso: 'Ingreso'
+  fijo: 'Fijo', variable: 'Variable', imprevisto: 'Imprevisto', ingreso: 'Ingreso',
 };
 
-export default function ExpenseItem({ r, onEdit, onDelete, compact }: Props) {
+function daysUntilLocal(dateStr: string) {
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const d = new Date(dateStr + 'T12:00:00');
+  return Math.round((d.getTime() - t.getTime()) / 86400000);
+}
+
+export default function ExpenseItem({ r, onEdit, onDelete, onTogglePaid, cards, compact }: Props) {
   const amt = r.minAmount && r.maxAmount
     ? `$${fCOP(r.minAmount)}–$${fCOP(r.maxAmount)}`
     : `$${fCOP(r.amount)}`;
 
+  const linkedCard = cards?.find(c => c.id === r.cardId);
+  const isExpense = r.type !== 'ingreso';
+  const isPaid = r.paid === true;
+  const isOverdue = isExpense && !isPaid && !r.noDate && r.date && daysUntilLocal(r.date) < 0;
+
   return (
-    <div className="expense-item">
+    <div className={`expense-item${isPaid ? ' ei-paid' : ''}${isOverdue ? ' ei-overdue' : ''}`}>
+
+      {/* Paid toggle */}
+      {onTogglePaid && isExpense && (
+        <button
+          className={`paid-toggle${isPaid ? ' is-paid' : ''}`}
+          onClick={() => onTogglePaid(r.id)}
+          title={isPaid ? 'Marcar como pendiente' : 'Marcar como pagado'}
+        >
+          {isPaid ? '✅' : (isOverdue ? '⚠️' : '⬜')}
+        </button>
+      )}
+
       <div className="ei-icon">{getCatEmoji(r.category)}</div>
       <div className="ei-info">
         <div className="ei-name">{r.name}</div>
@@ -26,14 +51,27 @@ export default function ExpenseItem({ r, onEdit, onDelete, compact }: Props) {
           <span className={`pill ${r.type}`}>{TYPE_LABELS[r.type]}</span>
           {r.category && <span>{getCatName(r.category)}</span>}
           {r.date && !r.noDate
-            ? <span>{fDate(r.date)}</span>
+            ? <span style={{ color: isOverdue ? 'var(--red)' : 'inherit' }}>
+                {isOverdue ? '⏰ ' : ''}{fDate(r.date)}
+              </span>
             : <span style={{ color: 'var(--t3)' }}>Sin fecha fija</span>}
-          {r.paymentMethod && <span>{r.paymentMethod}</span>}
+          {linkedCard && (
+            <span style={{
+              background: 'rgba(79,142,247,.12)', color: 'var(--blue)',
+              padding: '1px 7px', borderRadius: 20, fontSize: '.68rem', fontWeight: 700,
+            }}>
+              💳 {linkedCard.name}{linkedCard.lastFour ? ` ••${linkedCard.lastFour}` : ''}
+            </span>
+          )}
+          {isPaid && <span style={{ color: 'var(--green)', fontWeight: 700, fontSize: '.7rem' }}>✅ Pagado</span>}
+          {isOverdue && !isPaid && <span style={{ color: 'var(--red)', fontWeight: 700, fontSize: '.7rem' }}>Vencido</span>}
         </div>
       </div>
+
       <div className={`ei-amount${r.type === 'ingreso' ? ' income' : ''}`}>
         {r.type === 'ingreso' ? '+' : '-'}{amt}
       </div>
+
       {!compact && (
         <div className="ei-actions">
           <button className="btn btn-ghost btn-sm btn-icon" onClick={() => onEdit(r.id)} title="Editar">✏️</button>
