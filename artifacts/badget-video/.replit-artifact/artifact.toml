@@ -1,0 +1,31 @@
+kind = "video"
+previewPath = "/badget-video/"
+title = "Badget — Promo Video"
+version = "1.0.0"
+id = "artifacts/badget-video"
+router = "path"
+
+[[integratedSkills]]
+name = "video-js"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/badget-video/" ]
+localPort = 18508
+
+[services.development]
+run = "pnpm --filter @workspace/badget-video run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/badget-video", "run", "build" ]
+publicDir = "artifacts/badget-video/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18508"
+BASE_PATH = "/badget-video/"
