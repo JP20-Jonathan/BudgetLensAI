@@ -1,0 +1,1 @@
+- [Badget large feature set](badget-features.md) — PayDialog/SuspendDialog/config-menu/ContextPanel patterns; calcNextDate exported from store.tsx; Tarjetas uses useStore() directly.

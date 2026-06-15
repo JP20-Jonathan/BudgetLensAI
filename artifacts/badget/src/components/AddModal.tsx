@@ -27,6 +27,10 @@ function AmountInput({ id, placeholder, value, onChange }: {
   );
 }
 
+function fCOP(n: number) {
+  return Math.round(n).toLocaleString('es-CO');
+}
+
 export default function AddModal({ open, onClose, onSave, onUpdate, editing, defaultType = 'fijo', cards }: Props) {
   const [type, setType]         = useState<RecordType>(defaultType);
   const [name, setName]         = useState('');
@@ -45,6 +49,8 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
   const [saving, setSaving]     = useState(false);
   const overlayRef              = useRef<HTMLDivElement>(null);
 
+  const isIngreso = type === 'ingreso';
+
   useEffect(() => {
     if (!open) return;
     if (editing) {
@@ -60,7 +66,9 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
       setNoDate(editing.noDate || false);
       setCategory(editing.category || '');
       setMethod(editing.paymentMethod || '');
-      setCardId(editing.cardId || null);
+      // Only set cardId if the card still exists
+      const cardExists = editing.cardId && cards.some(c => c.id === editing.cardId);
+      setCardId(cardExists ? editing.cardId! : null);
       setDesc(editing.description || '');
     } else {
       setType(defaultType);
@@ -68,7 +76,7 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
       setRange(false); setAmount(''); setMin(''); setMax('');
       setDate(today()); setNoDate(false); setCategory(''); setMethod(''); setCardId(null); setDesc('');
     }
-  }, [open, editing, defaultType]);
+  }, [open, editing, defaultType, cards]);
 
   const showFreq = type === 'fijo' || type === 'variable';
   const minNum = parseAmount(minAmt);
@@ -79,7 +87,7 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
     if (!name.trim()) return;
     const amtNum = parseAmount(amount);
     if (!amtNum && !(useRange && minNum && maxNum)) return;
-    if (!category && type !== 'ingreso') return;
+    if (!category && !isIngreso) return;
     if (freq === 'custom' && !customDays) return;
     setSaving(true);
     try {
@@ -93,7 +101,7 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
         frequency: freq,
         customDays: freq === 'custom' ? parseInt(customDays) || null : null,
         date: d, noDate,
-        category: category || null,
+        category: isIngreso ? null : (category || null),
         paymentMethod: method || null,
         cardId: cardId || null,
         tags: [],
@@ -115,7 +123,8 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
     { t: 'ingreso',    label: '🔵 Ingreso',    cls: 'active-ingreso' },
   ];
 
-  const dateLabel = type === 'imprevisto' ? 'Fecha estimada de pago' : type === 'ingreso' ? 'Fecha de ingreso' : 'Próximo pago';
+  const dateLabel = type === 'imprevisto' ? 'Fecha estimada de pago' : isIngreso ? 'Fecha de ingreso' : 'Próximo pago';
+  const nameLabel = isIngreso ? 'Concepto' : 'Nombre';
 
   return (
     <div
@@ -142,8 +151,13 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
           </div>
 
           <div className="form-group">
-            <label className="form-label">Nombre <span className="req">*</span></label>
-            <input className="form-input" placeholder="ej: Netflix, Corte, Gasolina" value={name} onChange={e => setName(e.target.value)} />
+            <label className="form-label">{nameLabel} <span className="req">*</span></label>
+            <input
+              className="form-input"
+              placeholder={isIngreso ? 'ej: Salario, Freelance, Bono…' : 'ej: Netflix, Corte, Gasolina'}
+              value={name}
+              onChange={e => setName(e.target.value)}
+            />
           </div>
 
           {showFreq && (
@@ -190,7 +204,7 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
 
           {!useRange && (
             <div className="form-group">
-              <label className="form-label">{type === 'ingreso' ? 'Monto recibido' : 'Monto'} <span className="req">*</span></label>
+              <label className="form-label">{isIngreso ? 'Monto recibido' : 'Monto'} <span className="req">*</span></label>
               <AmountInput id="fAmount" placeholder="$0" value={amount} onChange={setAmount} />
               {avgHint && <div className="form-hint">{avgHint}</div>}
             </div>
@@ -211,13 +225,16 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
             )}
           </div>
 
-          <div className="form-group">
-            <label className="form-label">Categoría {type !== 'ingreso' && <span className="req">*</span>}</label>
-            <select className="form-select" value={category} onChange={e => setCategory(e.target.value)}>
-              <option value="">— Selecciona —</option>
-              {CATS.map(c => <option key={c.n} value={`${c.e} ${c.n}`}>{c.e} {c.n}</option>)}
-            </select>
-          </div>
+          {/* Category — hidden for ingresos */}
+          {!isIngreso && (
+            <div className="form-group">
+              <label className="form-label">Categoría <span className="req">*</span></label>
+              <select className="form-select" value={category} onChange={e => setCategory(e.target.value)}>
+                <option value="">— Selecciona —</option>
+                {CATS.map(c => <option key={c.n} value={`${c.e} ${c.n}`}>{c.e} {c.n}</option>)}
+              </select>
+            </div>
+          )}
 
           <div className="form-group">
             <label className="form-label">Método de pago <span style={{ color: 'var(--t3)', fontWeight: 400 }}>(opcional)</span></label>
@@ -227,7 +244,7 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
             </select>
           </div>
 
-          {/* Card selector */}
+          {/* Card selector — only show existing cards */}
           {cards.length > 0 && (
             <div className="form-group">
               <label className="form-label">Tarjeta vinculada <span style={{ color: 'var(--t3)', fontWeight: 400 }}>(opcional)</span></label>
@@ -256,8 +273,4 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
       </div>
     </div>
   );
-}
-
-function fCOP(n: number) {
-  return Math.round(n).toLocaleString('es-CO');
 }

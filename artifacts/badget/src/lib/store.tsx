@@ -19,7 +19,10 @@ interface StoreCtx {
   updateRegistro: (data: Registro) => Promise<void>;
   deleteRegistro: (id: number) => Promise<void>;
   bulkDeleteRegistros: (ids: number[]) => Promise<void>;
-  markPaid: (id: number) => Promise<void>;
+  markPaid: (id: number, paymentMethod?: string) => Promise<void>;
+  unmarkPaid: (id: number) => Promise<void>;
+  suspendRegistro: (id: number, reason: string, until: string) => Promise<void>;
+  reactivateRegistro: (id: number) => Promise<void>;
   addCard: (data: Omit<Card, 'id' | 'createdAt'>) => Promise<void>;
   updateCard: (data: Card) => Promise<void>;
   deleteCard: (id: number) => Promise<void>;
@@ -36,6 +39,15 @@ function addFreqDays(dateStr: string, freq: string, customDays?: number | null):
   const days = freq === 'custom' ? (customDays || 30) : (FREQS[freq]?.days ?? 30);
   d.setDate(d.getDate() + days);
   return d.toISOString().split('T')[0];
+}
+
+export function calcNextDate(r: Registro): string | null {
+  const isRecurring = (r.type === 'fijo' || r.type === 'variable');
+  const recurrable = r.frequency && r.frequency !== 'unico' && !r.noDate;
+  if (isRecurring && recurrable && r.date) {
+    return addFreqDays(r.date, r.frequency, r.customDays);
+  }
+  return null;
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -75,32 +87,57 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await refresh();
   }, [refresh]);
 
-  const markPaid = useCallback(async (id: number) => {
+  const markPaid = useCallback(async (id: number, paymentMethod?: string) => {
     const r = registros.find(x => x.id === id);
     if (!r) return;
     const now = new Date().toISOString();
-    await DB.put({ ...r, paid: true, paidAt: now });
+    const finalMethod = paymentMethod || r.paymentMethod || null;
+    await DB.put({ ...r, paid: true, paidAt: now, paidMethod: finalMethod });
 
-    /* For recurring records, create the next occurrence */
     const isRecurring = r.type === 'fijo' || r.type === 'variable';
     const recurrable = r.frequency && r.frequency !== 'unico' && !r.noDate;
     if (isRecurring && recurrable && r.date) {
       const nextDate = addFreqDays(r.date, r.frequency, r.customDays);
-      const nextMonth = monthKey(new Date(nextDate + 'T12:00:00'));
+      const nextMonthKey = monthKey(new Date(nextDate + 'T12:00:00'));
       await DB.add({
         ...r,
         id: undefined as unknown as number,
         createdAt: undefined as unknown as string,
         paid: false,
         paidAt: null,
+        paidMethod: null,
         date: nextDate,
-        month: nextMonth,
+        month: nextMonthKey,
       });
       toast(`✅ Pagado. Próximo: ${nextDate.split('-').reverse().join('/')}`);
     } else {
       toast('✅ Marcado como pagado');
     }
     await refresh();
+  }, [registros, refresh, toast]);
+
+  const unmarkPaid = useCallback(async (id: number) => {
+    const r = registros.find(x => x.id === id);
+    if (!r) return;
+    await DB.put({ ...r, paid: false, paidAt: null, paidMethod: null });
+    await refresh();
+    toast('↩️ Pago desmarcado', 'warn');
+  }, [registros, refresh, toast]);
+
+  const suspendRegistro = useCallback(async (id: number, reason: string, until: string) => {
+    const r = registros.find(x => x.id === id);
+    if (!r) return;
+    await DB.put({ ...r, suspended: true, suspendedReason: reason, suspendedUntil: until });
+    await refresh();
+    toast('⏸️ Pago suspendido');
+  }, [registros, refresh, toast]);
+
+  const reactivateRegistro = useCallback(async (id: number) => {
+    const r = registros.find(x => x.id === id);
+    if (!r) return;
+    await DB.put({ ...r, suspended: false, suspendedReason: null, suspendedUntil: null });
+    await refresh();
+    toast('▶️ Pago reactivado');
   }, [registros, refresh, toast]);
 
   const bulkDeleteRegistros = useCallback(async (ids: number[]) => {
@@ -145,7 +182,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={{
       registros, cards, loading, refresh,
-      addRegistro, updateRegistro, deleteRegistro, bulkDeleteRegistros, markPaid,
+      addRegistro, updateRegistro, deleteRegistro, bulkDeleteRegistros,
+      markPaid, unmarkPaid, suspendRegistro, reactivateRegistro,
       addCard, updateCard, deleteCard,
       toasts, toast, exportData, importData,
     }}>

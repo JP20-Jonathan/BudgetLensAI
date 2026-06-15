@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
 import type { Registro, RecordType, Card } from '../lib/constants';
-import { fCOP, monthlyCost, nowMonth, monthKey } from '../lib/utils';
+import { fCOP, monthlyCost, nowMonth, monthKey, daysUntil } from '../lib/utils';
 import ExpenseItem from '../components/ExpenseItem';
 import ConfirmDialog from '../components/ConfirmDialog';
 
@@ -11,61 +11,110 @@ interface Props {
   onDelete: (id: number) => void;
   onBulkDelete: (ids: number[]) => Promise<void>;
   onTogglePaid: (id: number) => void;
+  onUnmarkPaid?: (id: number) => void;
+  onSuspend?: (id: number) => void;
+  onReactivate?: (id: number) => void;
   onNew: () => void;
+  onNewIngreso?: () => void;
+  onHoverRecord?: (r: Registro | null) => void;
+  initialTypeFilter?: TypeFilter;
 }
 
 type ViewMode = 'este-mes' | 'proximo-mes' | 'todos';
 type TypeFilter = 'todos' | RecordType;
 
-const nextMonth = (() => {
+const NEAR_DUE_DAYS = 15;
+
+const nextMonthStr = (() => {
   const d = new Date(); d.setMonth(d.getMonth() + 1);
   return monthKey(d);
 })();
 
-function SectionHeader({ title, count, color }: { title: string; count: number; color?: string }) {
+const MONTH_PALETTE = ['var(--blue)', 'var(--violet)', 'var(--amber)'];
+
+function monthAccent(monthStr: string): string {
+  const [year, month] = monthStr.split('-').map(Number);
+  return MONTH_PALETTE[((year * 12 + month) % 3 + 3) % 3];
+}
+
+function monthLabel(monthStr: string): string {
+  const d = new Date(monthStr + '-15');
+  return d.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+}
+
+function SectionHeader({ title, count, color, accent }: { title: string; count: number; color?: string; accent?: string }) {
   return (
-    <div className="month-section-header" style={color ? { borderLeftColor: color } : undefined}>
+    <div className="month-section-header" style={{
+      borderLeftColor: accent || color || 'var(--amber)',
+      color: color,
+    }}>
       <span>{title}</span>
       <span className="section-count">{count}</span>
     </div>
   );
 }
 
-export default function Gastos({ registros, cards, onEdit, onDelete, onBulkDelete, onTogglePaid, onNew }: Props) {
+export default function Gastos({
+  registros, cards, onEdit, onDelete, onBulkDelete, onTogglePaid,
+  onUnmarkPaid, onSuspend, onReactivate,
+  onNew, onNewIngreso, onHoverRecord, initialTypeFilter,
+}: Props) {
   const [view, setView]             = useState<ViewMode>('este-mes');
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>('todos');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>(initialTypeFilter ?? 'todos');
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkConfirm, setBulkConfirm] = useState(false);
   const [showPaid, setShowPaid]     = useState(true);
+  const [showSuspended, setShowSuspended] = useState(true);
 
-  /* Records filtered by view (month) */
   const viewRecords = useMemo(() => {
     if (view === 'este-mes')    return registros.filter(r => r.month === nowMonth);
-    if (view === 'proximo-mes') return registros.filter(r => r.month === nextMonth);
+    if (view === 'proximo-mes') return registros.filter(r => r.month === nextMonthStr);
     return registros;
   }, [registros, view]);
 
-  /* Records filtered by type */
   const filtered = useMemo(() => {
     if (typeFilter === 'todos') return viewRecords;
     return viewRecords.filter(r => r.type === typeFilter);
   }, [viewRecords, typeFilter]);
 
-  /* For "este mes" — split into sections */
-  const pendingItems = useMemo(() =>
-    filtered.filter(r => !r.paid && (r.type === 'fijo' || r.type === 'variable')),
-    [filtered]);
-  const otherItems = useMemo(() =>
-    filtered.filter(r => !r.paid && r.type !== 'fijo' && r.type !== 'variable'),
-    [filtered]);
-  const paidItems = useMemo(() => filtered.filter(r => r.paid), [filtered]);
+  /* Este mes — split into meaningful sections */
+  const thisMonthAll = useMemo(() => registros.filter(r => r.month === nowMonth), [registros]);
+
+  const suspendedItems = useMemo(() =>
+    thisMonthAll.filter(r => r.suspended && (r.type === 'fijo' || r.type === 'variable')), [thisMonthAll]);
+
+  const pendingFijoVar = useMemo(() =>
+    thisMonthAll.filter(r => !r.paid && !r.suspended && (r.type === 'fijo' || r.type === 'variable')),
+    [thisMonthAll]);
+
+  const nearDueItems = useMemo(() =>
+    pendingFijoVar.filter(r => !r.noDate && r.date && daysUntil(r.date) < NEAR_DUE_DAYS)
+      .sort((a, b) => daysUntil(a.date) - daysUntil(b.date)),
+    [pendingFijoVar]);
+
+  const laterDueItems = useMemo(() =>
+    pendingFijoVar.filter(r => r.noDate || !r.date || daysUntil(r.date) >= NEAR_DUE_DAYS)
+      .sort((a, b) => (!a.date || a.noDate) ? 1 : (!b.date || b.noDate) ? -1 : daysUntil(a.date) - daysUntil(b.date)),
+    [pendingFijoVar]);
+
+  const imprevistosPending = useMemo(() =>
+    thisMonthAll.filter(r => !r.paid && !r.suspended && r.type === 'imprevisto'),
+    [thisMonthAll]);
+
+  const ingresosThisMes = useMemo(() =>
+    thisMonthAll.filter(r => r.type === 'ingreso'),
+    [thisMonthAll]);
+
+  const paidItems = useMemo(() =>
+    thisMonthAll.filter(r => r.paid),
+    [thisMonthAll]);
 
   /* Stats */
-  const fijoSum = useMemo(() => registros.filter(r => r.type === 'fijo').reduce((s, r) => s + monthlyCost(r), 0), [registros]);
-  const varSum  = useMemo(() => registros.filter(r => r.type === 'variable').reduce((s, r) => s + monthlyCost(r), 0), [registros]);
-  const pendingCount = useMemo(() => registros.filter(r => r.type !== 'ingreso' && !r.paid && r.month === nowMonth).length, [registros]);
-  const nextCount = useMemo(() => registros.filter(r => r.month === nextMonth).length, [registros]);
+  const fijoSum = useMemo(() => registros.filter(r => r.type === 'fijo' && !r.suspended).reduce((s, r) => s + monthlyCost(r), 0), [registros]);
+  const varSum  = useMemo(() => registros.filter(r => r.type === 'variable' && !r.suspended).reduce((s, r) => s + monthlyCost(r), 0), [registros]);
+  const pendingCount = useMemo(() => registros.filter(r => r.type !== 'ingreso' && !r.paid && !r.suspended && r.month === nowMonth).length, [registros]);
+  const nextCount = useMemo(() => registros.filter(r => r.month === nextMonthStr).length, [registros]);
 
   /* Select helpers */
   const toggleSelect = useCallback((id: number) => {
@@ -113,15 +162,32 @@ export default function Gastos({ registros, cards, onEdit, onDelete, onBulkDelet
             key={r.id} r={r}
             onEdit={onEdit} onDelete={onDelete}
             onTogglePaid={showToggle ? onTogglePaid : undefined}
+            onUnmarkPaid={onUnmarkPaid}
+            onSuspend={onSuspend}
+            onReactivate={onReactivate}
             cards={cards}
             selectMode={selectMode}
             selected={selectedIds.has(r.id)}
             onSelect={toggleSelect}
+            onHover={onHoverRecord}
           />
         ))}
       </>
     );
   }
+
+  /* Todo el historial — grouped by month with color */
+  const historialGroups = useMemo(() => {
+    if (view !== 'todos') return [];
+    const monthMap = new Map<string, Registro[]>();
+    filtered.forEach(r => {
+      if (!monthMap.has(r.month)) monthMap.set(r.month, []);
+      monthMap.get(r.month)!.push(r);
+    });
+    return Array.from(monthMap.entries())
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([month, items]) => ({ month, items, accent: monthAccent(month) }));
+  }, [view, filtered]);
 
   return (
     <div className="section active">
@@ -180,39 +246,98 @@ export default function Gastos({ registros, cards, onEdit, onDelete, onBulkDelet
           {nextCount > 0 && <span className="vtab-badge vtab-badge--blue">{nextCount}</span>}
         </button>
         <button className={`vtab ${view === 'todos' ? 'active' : ''}`} onClick={() => setView('todos')}>
-          📋 Todo el historial
+          📋 Historial
         </button>
       </div>
 
       {/* Type filter */}
-      <div className="filter-tabs" style={{ marginBottom: 16 }}>
-        {typeFilters.map(f => (
-          <button key={f.key} className={`ftab ${typeFilter === f.key ? 'active' : ''}`} onClick={() => setTypeFilter(f.key)}>
-            {f.label}
-          </button>
-        ))}
-      </div>
+      {!useGroupedView && (
+        <div className="filter-tabs" style={{ marginBottom: 16 }}>
+          {typeFilters.map(f => (
+            <button key={f.key} className={`ftab ${typeFilter === f.key ? 'active' : ''}`} onClick={() => setTypeFilter(f.key)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* ESTE MES — grouped view */}
+      {/* ── ESTE MES — grouped view ── */}
       {isEsteMes && useGroupedView && (
         <>
-          {/* Pending monthly obligations */}
-          {pendingItems.length > 0 && (
-            <div className="pending-section">
-              <SectionHeader title="⏰ Mensualidades pendientes de pago" count={pendingItems.length} color="var(--amber)" />
+          {/* Near due — <15 días */}
+          {nearDueItems.length > 0 && (
+            <div className="pending-section pending-section--urgent mb12">
+              <SectionHeader
+                title="⚡ Por vencerse (menos de 15 días)"
+                count={nearDueItems.length}
+                accent="var(--red)"
+              />
               <div className="pending-items">
-                <ItemList items={pendingItems} />
+                <ItemList items={nearDueItems} />
               </div>
             </div>
           )}
 
-          {/* Other pending (imprevistos, income) */}
-          {otherItems.length > 0 && (
-            <div className="card mb12">
-              <SectionHeader title="📋 Otros pendientes" count={otherItems.length} />
-              <div className="card-body p0">
-                <ItemList items={otherItems} />
+          {/* Later due — ≥15 días */}
+          {laterDueItems.length > 0 && (
+            <div className="pending-section mb12">
+              <SectionHeader
+                title="📅 Mensualidades pendientes"
+                count={laterDueItems.length}
+                accent="var(--amber)"
+              />
+              <div className="pending-items">
+                <ItemList items={laterDueItems} />
               </div>
+            </div>
+          )}
+
+          {/* Imprevistos */}
+          {imprevistosPending.length > 0 && (
+            <div className="card mb12">
+              <SectionHeader title="🔴 Imprevistos pendientes" count={imprevistosPending.length} accent="var(--red)" />
+              <div className="card-body p0">
+                <ItemList items={imprevistosPending} />
+              </div>
+            </div>
+          )}
+
+          {/* Ingresos del mes — separate card */}
+          {ingresosThisMes.length > 0 && (
+            <div className="card mb12 ingresos-card">
+              <div className="ingresos-card-header">
+                <span>💰 Ingresos del mes</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: '.82rem', color: 'var(--green)', fontWeight: 700 }}>
+                    +${fCOP(ingresosThisMes.reduce((s, r) => s + r.amount, 0))}
+                  </span>
+                  <span className="section-count">{ingresosThisMes.length}</span>
+                  {onNewIngreso && (
+                    <button className="btn btn-ghost btn-sm" onClick={onNewIngreso}>➕</button>
+                  )}
+                </div>
+              </div>
+              <div className="card-body p0">
+                <ItemList items={ingresosThisMes} showToggle={false} />
+              </div>
+            </div>
+          )}
+
+          {/* Suspended */}
+          {suspendedItems.length > 0 && (
+            <div className="card mb12 suspended-section">
+              <button className="paid-section-header" style={{ color: 'var(--amber)' }} onClick={() => setShowSuspended(v => !v)}>
+                <span>⏸️ Pagos suspendidos</span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span className="section-count">{suspendedItems.length}</span>
+                  <span className="vtab-chevron">{showSuspended ? '▲' : '▼'}</span>
+                </span>
+              </button>
+              {showSuspended && (
+                <div className="card-body p0">
+                  <ItemList items={suspendedItems} showToggle={false} />
+                </div>
+              )}
             </div>
           )}
 
@@ -222,6 +347,9 @@ export default function Gastos({ registros, cards, onEdit, onDelete, onBulkDelet
               <button className="paid-section-header" onClick={() => setShowPaid(v => !v)}>
                 <span>✅ Pagados este mes</span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: '.82rem', color: 'var(--green)', fontWeight: 700 }}>
+                    ${fCOP(paidItems.filter(r => r.type !== 'ingreso').reduce((s, r) => s + r.amount, 0))}
+                  </span>
                   <span className="section-count">{paidItems.length}</span>
                   <span className="vtab-chevron">{showPaid ? '▲' : '▼'}</span>
                 </span>
@@ -234,7 +362,7 @@ export default function Gastos({ registros, cards, onEdit, onDelete, onBulkDelet
             </div>
           )}
 
-          {pendingItems.length === 0 && otherItems.length === 0 && paidItems.length === 0 && (
+          {nearDueItems.length === 0 && laterDueItems.length === 0 && imprevistosPending.length === 0 && ingresosThisMes.length === 0 && paidItems.length === 0 && (
             <div className="card">
               <div className="empty">
                 <div className="empty-ico">🎉</div>
@@ -246,7 +374,7 @@ export default function Gastos({ registros, cards, onEdit, onDelete, onBulkDelet
         </>
       )}
 
-      {/* ESTE MES — filtered view (single type selected) */}
+      {/* ── ESTE MES — filtered view ── */}
       {isEsteMes && !useGroupedView && (
         <div className="card">
           <div className="card-body p0">
@@ -257,7 +385,7 @@ export default function Gastos({ registros, cards, onEdit, onDelete, onBulkDelet
         </div>
       )}
 
-      {/* PRÓXIMO MES */}
+      {/* ── PRÓXIMO MES ── */}
       {view === 'proximo-mes' && (
         <>
           {filtered.length === 0 ? (
@@ -265,13 +393,13 @@ export default function Gastos({ registros, cards, onEdit, onDelete, onBulkDelet
               <div className="empty">
                 <div className="empty-ico">🔜</div>
                 <div className="empty-t">Sin pagos programados para el próximo mes</div>
-                <div className="empty-s">Cuando pagues un fijo o variable mensual, el siguiente período aparecerá aquí automáticamente</div>
+                <div className="empty-s">Cuando pagues un fijo o variable mensual, el siguiente período aparecerá aquí</div>
               </div>
             </div>
           ) : (
             <div className="next-month-section">
               <div className="next-month-header">
-                <span>📅 Próximo mes — {new Date(nextMonth + '-15').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}</span>
+                <span>📅 {monthLabel(nextMonthStr)}</span>
                 <span className="section-count">{filtered.length} pagos</span>
               </div>
               <div className="card">
@@ -284,15 +412,43 @@ export default function Gastos({ registros, cards, onEdit, onDelete, onBulkDelet
         </>
       )}
 
-      {/* TODOS */}
+      {/* ── TODO EL HISTORIAL — grouped by month with color ── */}
       {view === 'todos' && (
-        <div className="card">
-          <div className="card-body p0">
-            {filtered.length === 0
-              ? <div className="empty"><div className="empty-ico">📭</div><div className="empty-t">Sin registros</div></div>
-              : <ItemList items={filtered} />}
+        <>
+          {/* Type filter for history */}
+          <div className="filter-tabs" style={{ marginBottom: 16, marginTop: -8 }}>
+            {typeFilters.map(f => (
+              <button key={f.key} className={`ftab ${typeFilter === f.key ? 'active' : ''}`} onClick={() => setTypeFilter(f.key)}>
+                {f.label}
+              </button>
+            ))}
           </div>
-        </div>
+
+          {historialGroups.length === 0 ? (
+            <div className="card">
+              <div className="empty"><div className="empty-ico">📭</div><div className="empty-t">Sin registros</div></div>
+            </div>
+          ) : (
+            historialGroups.map(({ month, items, accent }) => (
+              <div key={month} className="historial-month-group" style={{ '--month-accent': accent } as React.CSSProperties}>
+                <div className="historial-month-header" style={{ borderLeftColor: accent }}>
+                  <span style={{ color: accent }}>📅 {monthLabel(month)}</span>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                    <span style={{ fontSize: '.78rem', color: 'var(--t3)' }}>
+                      {items.filter(r => r.paid).length}/{items.length} pagados
+                    </span>
+                    <span className="section-count">{items.length}</span>
+                  </div>
+                </div>
+                <div className="card mb12">
+                  <div className="card-body p0">
+                    <ItemList items={items} />
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </>
       )}
 
       {/* Bulk action floating bar */}

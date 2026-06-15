@@ -758,3 +758,268 @@ body {
   .stats-row { grid-template-columns: 1fr; }
   .summary-banner { flex-direction: column; gap: 12px; align-items: flex-start; }
 }
+
+/* ── STAT CLICKABLE ── */
+.stat-clickable {
+  cursor: pointer; text-align: left; width: 100%;
+  border: none; font-family: inherit;
+  transition: transform .22s, box-shadow .22s, border-color .22s;
+}
+.stat-clickable:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--sh), 0 0 0 1px rgba(79,142,247,.2);
+  border-color: rgba(79,142,247,.25);
+}
+.stat-nav-hint {
+  font-size: .7rem; color: var(--t3); margin-top: 6px;
+  opacity: 0; transition: opacity .18s;
+}
+.stat-clickable:hover .stat-nav-hint { opacity: 1; }
+
+/* ── CONFIG MENU (expense item options) ── */
+.config-menu {
+  position: absolute; right: 0; top: calc(100% + 4px);
+  background: var(--bg2); border: 1px solid var(--line2);
+  border-radius: 12px; padding: 5px;
+  min-width: 180px;
+  box-shadow: var(--sh2);
+  z-index: 300;
+  animation: secIn .18s ease;
+}
+.config-menu-item {
+  width: 100%; display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-radius: 8px;
+  background: none; border: none; color: var(--t2);
+  font-size: .84rem; font-weight: 500; cursor: pointer;
+  text-align: left; font-family: inherit;
+  transition: background .14s, color .14s;
+}
+.config-menu-item:hover { background: var(--glass2); color: var(--t1); }
+.config-menu-item--danger { color: var(--red); }
+.config-menu-item--danger:hover { background: rgba(248,113,113,.12); color: var(--red); }
+.config-menu-item--warn { color: var(--amber); }
+.config-menu-item--warn:hover { background: rgba(251,191,36,.1); color: var(--amber); }
+.config-menu-item--amber { color: var(--amber); }
+.config-menu-item--amber:hover { background: rgba(251,191,36,.1); }
+.config-menu-item--green { color: var(--green); }
+.config-menu-item--green:hover { background: rgba(52,211,153,.1); }
+.config-menu-divider { height: 1px; background: var(--line); margin: 4px 0; }
+
+/* ── PAID BADGE & DETAILS ── */
+.ei-paid-badge {
+  font-size: .67rem; font-weight: 700; color: var(--green);
+  background: rgba(52,211,153,.12); border: 1px solid rgba(52,211,153,.2);
+  padding: 2px 7px; border-radius: 20px; letter-spacing: .2px;
+}
+.ei-paid-details {
+  font-size: .72rem; color: var(--t3);
+  margin-top: 3px; display: flex; gap: 5px; flex-wrap: wrap; align-items: center;
+}
+.expense-item.ei-paid .ei-name { text-decoration: line-through; color: var(--t3); }
+.expense-item.ei-paid { opacity: .7; }
+.expense-item.ei-paid:hover { opacity: .9; }
+
+/* ── SUSPENDED ── */
+.expense-item.ei-suspended { opacity: .65; }
+.expense-item.ei-suspended .ei-icon { background: rgba(251,191,36,.1); }
+.expense-item.ei-suspended .ei-name { color: var(--t3); }
+.suspended-badge {
+  width: 26px; height: 26px; border-radius: 7px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.2);
+  font-size: .85rem;
+}
+.suspended-section { border: 1px solid rgba(251,191,36,.2) !important; }
+
+/* ── URGENT items (≤3 days) ── */
+.expense-item.ei-urgent { background: rgba(251,191,36,.04); }
+.expense-item.ei-urgent .ei-icon { background: rgba(251,191,36,.12); }
+
+/* ── PAID TOGGLE improvements ── */
+.paid-toggle.is-overdue {
+  border-color: rgba(248,113,113,.5);
+  background: rgba(248,113,113,.08);
+  color: var(--red); font-weight: 900;
+}
+.paid-toggle.is-urgent {
+  border-color: rgba(251,191,36,.5);
+  background: rgba(251,191,36,.08);
+  color: var(--amber);
+}
+
+/* ── VISUAL CARD — new elements ── */
+.vc-type-label {
+  font-size: .6rem; font-weight: 700; letter-spacing: 1.2px;
+  text-transform: uppercase; color: rgba(255,255,255,.45);
+  margin-top: 2px;
+}
+.vc-num {
+  font-size: .95rem; font-weight: 500; letter-spacing: 2px;
+  color: rgba(255,255,255,.9); text-shadow: 0 1px 4px rgba(0,0,0,.5);
+  font-variant-numeric: tabular-nums;
+  display: flex; align-items: center; gap: 8px;
+}
+.vc-enc-block {
+  font-size: .85rem; letter-spacing: 3px; color: rgba(255,255,255,.45);
+  font-weight: 400; font-family: monospace;
+  transition: color .08s;
+}
+.vc-num-last {
+  font-size: 1.05rem; font-weight: 700;
+  color: rgba(255,255,255,.95); letter-spacing: 4px;
+}
+.vc-contactless-pos {
+  position: absolute; top: 14px; right: 18px; opacity: .9;
+}
+.vc-digital-mark {
+  width: 44px; height: 34px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem;
+}
+
+/* ── MAIN LAYOUT with context panel ── */
+.main-content-wrap {
+  flex: 1; display: flex; overflow: hidden;
+}
+.main-content-inner {
+  flex: 1; overflow-y: auto; min-width: 0;
+}
+
+/* ── CONTEXT PANEL ── */
+.context-panel {
+  display: none;
+  width: 270px; flex-shrink: 0;
+  border-left: 1px solid var(--line);
+  background: rgba(13,13,15,.5);
+  backdrop-filter: blur(16px);
+  position: sticky; top: 0; height: calc(100vh - 56px);
+  overflow: hidden;
+}
+@media (min-width: 1400px) {
+  .context-panel { display: block; }
+}
+.cp-scroll {
+  padding: 18px 16px;
+  overflow-y: auto;
+  height: 100%;
+}
+.cp-section-title {
+  font-size: .7rem; font-weight: 700; letter-spacing: 1px;
+  text-transform: uppercase; color: var(--t3);
+  margin-bottom: 12px;
+}
+.cp-health-row {
+  display: flex; align-items: center; gap: 14px;
+  margin-bottom: 16px;
+}
+.cp-health-label {
+  font-size: .75rem; color: var(--t3); margin-bottom: 4px;
+}
+.cp-health-value {
+  font-size: 1.2rem; font-weight: 700;
+}
+.cp-paid-progress {
+  margin-bottom: 16px;
+}
+.cp-paid-header {
+  display: flex; justify-content: space-between;
+  font-size: .75rem; color: var(--t2); font-weight: 600; margin-bottom: 6px;
+}
+.cp-mini-stats {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;
+}
+.cp-mini-stat {
+  background: var(--bg3); border-radius: 10px; padding: 10px;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.cp-mini-label { font-size: .68rem; color: var(--t3); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.cp-mini-val { font-size: .9rem; font-weight: 700; color: var(--t1); }
+.cp-upcoming-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 0; border-bottom: 1px solid var(--line);
+}
+.cp-upcoming-item:last-child { border-bottom: none; }
+.cp-upcoming-icon { font-size: 1.1rem; width: 28px; text-align: center; }
+.cp-upcoming-info { flex: 1; min-width: 0; }
+.cp-upcoming-name { font-size: .8rem; font-weight: 600; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-upcoming-date { font-size: .7rem; color: var(--t3); margin-top: 2px; }
+.cp-upcoming-amt { font-size: .8rem; font-weight: 700; color: var(--t2); white-space: nowrap; }
+/* Hover card */
+.cp-hover-card { animation: secIn .2s ease; }
+.cp-hover-icon { font-size: 2rem; margin: 8px 0 6px; }
+.cp-hover-name { font-size: .95rem; font-weight: 700; color: var(--t1); margin-bottom: 4px; }
+.cp-hover-amount { font-size: 1.4rem; font-weight: 700; margin-bottom: 8px; }
+.cp-hover-meta { font-size: .78rem; color: var(--t3); margin-bottom: 3px; }
+.cp-hover-paid { margin-top: 8px; font-size: .78rem; font-weight: 700; color: var(--green); background: rgba(52,211,153,.1); padding: 4px 10px; border-radius: 8px; display: inline-block; }
+.cp-hover-desc { margin-top: 10px; font-size: .78rem; color: var(--t3); font-style: italic; line-height: 1.5; }
+
+/* ── GASTOS — new section styles ── */
+.pending-section--urgent {
+  border-color: rgba(248,113,113,.35) !important;
+  background: linear-gradient(180deg, rgba(248,113,113,.07) 0%, rgba(248,113,113,.03) 100%) !important;
+  box-shadow: 0 0 30px rgba(248,113,113,.08), inset 0 0 20px rgba(248,113,113,.03) !important;
+}
+.ingresos-card {
+  border: 1px solid rgba(52,211,153,.2) !important;
+  background: rgba(52,211,153,.02) !important;
+}
+.ingresos-card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 20px; font-size: .82rem; font-weight: 700; color: var(--green);
+  border-bottom: 1px solid rgba(52,211,153,.12);
+  border-left: 3px solid var(--green);
+  letter-spacing: .2px;
+}
+
+/* ── HISTORIAL groups ── */
+.historial-month-group { margin-bottom: 6px; }
+.historial-month-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px 8px;
+  font-size: .82rem; font-weight: 700;
+  border-left: 3px solid var(--amber);
+  margin-bottom: 6px;
+  letter-spacing: .2px;
+}
+
+/* ── CARD MODAL — type label ── */
+.vc-preview .vc-type-label {
+  font-size: .58rem; font-weight: 700; letter-spacing: 1.2px;
+  text-transform: uppercase; color: rgba(255,255,255,.45);
+  margin-top: 2px;
+}
+.vc-preview .vc-num-row {
+  display: flex; align-items: center; gap: 8px;
+  font-size: .92rem; letter-spacing: 2px;
+  color: rgba(255,255,255,.9);
+}
+.vc-preview .vc-num-enc { color: rgba(255,255,255,.4); font-family: monospace; }
+.vc-preview .vc-num-real { font-weight: 700; color: rgba(255,255,255,.95); letter-spacing: 4px; }
+
+/* ── RESPONSIVE tweaks ── */
+@media (max-width: 960px) {
+  .context-panel { display: none !important; }
+}
+
+/* ── CARD slot — remove emoji type badge ── */
+.vc-type-badge { display: none; }
+
+/* ── Variable consumed bar ── */
+.var-consumed-bar {
+  margin-top: 6px; width: 100%;
+}
+.vcb-header {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: .7rem; color: var(--t3); margin-bottom: 4px;
+}
+.vcb-pct { font-weight: 700; }
+.vcb-pct.exceeded { color: var(--red); }
+.vcb-track {
+  height: 4px; background: var(--bg4); border-radius: 3px; overflow: hidden;
+}
+.vcb-fill {
+  height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, var(--amber), #fcd34d);
+  transition: width .4s ease;
+}
+

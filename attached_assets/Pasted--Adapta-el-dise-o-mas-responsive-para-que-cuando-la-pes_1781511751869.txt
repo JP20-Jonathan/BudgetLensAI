@@ -1,0 +1,58 @@
+
+Adapta el diseño mas responsive para que cuando la pestaña crezca del tamaño de toda la pantalla de una computadora no quede media pantalla en negro vacía. Puedes recomendarme que ponemos allí en estos casos para complementar la pantalla y lo que ya vemos. Puedes ponerle algo como de gráficos o información cambiante en tiempo real a medida que yo toco y desplazo el mouse por los gastos y todo. Que propones? 
+
+
+En el apartado de Mis gastos:
+* En donde están los pagos pendientes de este mes, los pagos del próximo mes y todo el historial de pagos en orden crónico y también quiero añadir el de pagados a esa sesión, y que los meses se diferencias un poco por color para yo saber cuando este en esa sesión viendo los gastos que pagué de ese mes y diferenciarlos de los meses diferentes, puedes variar entre 3 colores para los meses por ejemplo. 
+* Otros pendientes: no debería verse combinarse imprevistos y entradas. Ten una card o espacio aparte de las entradas del mes 
+* Las mensualidades pendientes de pago no deberían atizarme tanto, quiero una separación entre las que están cerca a vencerse (< 15 días) con las que todavía falta. 
+* Quiero que la opción de cuando un pago esta pendiente por marcar sea mas clara, genere mas sensación de que se debe marcar, adicionalmente una vez es marcado un registro como pago quiero que sea mas evidente y distintivo de los demás registros que aún no lo están , para a simple vista poder definir cuantos pagos he realizado y cuantos tengo pendientes aún. 
+* Cuando marque un pago: Debe aparecer la fecha en que se pagó, método de pago usado y fecha de próximo pago en caso de haberla 
+* Debo poder desmarcar algo que ya pague (para casos de accidentes, puede ser con una opcion de modo configuración que al tocar me permita realizar ciertas acciones como la de editar, eliminar un registro, así como desmarcarlo de cuando esta pago) 
+* Los pagos debes tener la opción de suspender desde el panel de administración y de esa manera que pasen a una lista de pagos que han sido suspendidos por algún motivo, para suspenderlo indicar el motivo de suspensión y fecha de vigencia actual hasta.
+
+La creación de la tarjeta debe pedir definir los siguientes parametros:  Tipo cuenta: Ahorros, Crédito, Debito, Wallet Digital
+Entidad Bancaria: Bancolombia, NU Bank, Lulo bank, BBVA, Otro: Ingrese su nombre (No aplica para billetera digital)
+Nombre propietario de la tarjeta: (Adicional opción para marcar si desea que el nombre se vea reflejado en el diseño de la tarjeta o no)
+Ultimos 4 dígitos de la tarjeta (No aplica para billetera digital)
+Franquicia: VISA o Mastercard (No aplica para billetera digital)
+Color:
+Saldo: Opcional (adicional opción de ocultar/mostrar saldo de tarjetas)
+
+Finalmente el diseño mantenlo como esta pero agrega una animación tipo futurista para los números que no se ven, que se vea que están como encriptados y solo se distingan los ultimo 4. 
+El chip debe ser mas realista a los de hoy en día y deben tener todas la opción de pagar por contacto.
+Debe adoptar el logo de Visa y decir business y en caso de ser mastercad debe adoptar el logo de ellos que es 2 círculos entrelazados uno rojo y otro naranja.
+Debe decir si es debito, crédito
+Elimina el emoji que tiene allí abajo cerca al saldo. 
+
+El efecto y las animaciones de las tarjetas deben quedar mucho mas profesionales y reales. 
+Quiero una visión mas amplia tipo calendario para ver los gastos que tengo que no son tan prontos, por ejemplo los anuales, ¿cuanto falta?, y que se pueda generar una alerta o recordatorio conectado a una api por medio de calendar para yo colocarle la fecha en laque quiere que me recuerde. O también por default que tenga la siguiente lógica pero yo la pueda cambiar: 
+Si el precio del pago es superior a $100.000 que me lo recuerde 2 meses antes de la fecha límite de pago y cada quince días hasta la fecha de pago. Si es menos de 100.000 que me recuerde faltando un mes y cada quince días
+
+Las alertas de pagos vencidos por realizar quiero que al tocarlas me redigan hacía el pago en especifico por realizar.
+
+El saldo de las tarjetas debe de tener el saldo dentro de la tarjeta, no son necesarias las card que tiene encima con el saldo también. Solo las tarjetas 
+
+
+Los registros de variables déjalos en una lista aparte para decidir si marcarlos o no, tener en cuenta que esos pueden variar entonces deben tener un valor limite y yo debo de poder marcar cuanto he consumido o gastado de ese valor limite. Como decir ir ingresando hasta llenar a ese valor, obviamente si me paso me generar una advertencia de color rojo para saber que me excedí en ese aspecto
+
+En el dashboard cualquiera de estos 4: GASTOS FIJOS/MES
+$300.213
+Pagos obligatorios recurrentes
+VARIABLES/MES
+$716.964
+Estimado de gastos flexibles
+INGRESOS ESTE MES
+$1.250.000
+1 fuentes
+BALANCE PROYECTADO
+$232.822
+Proyección positiva ✅
+ Al tocarlo me deben de llevar a un resumen de esos gastos donde lo pueda visualizar
+
+
+Nuevos registros: 
+Si estoy en el header de ingresos y le doy a crear ingreso me debe de salir es esa opción de crear ingreso y no un fijo o variable, por algo se esta dentro de ese espacio
+Ademas en lugar de nombre se llama Concepto. 
+Elimina categorías en la opción para ingresos.
+Las tarjetas vinculadas que aparecen allí al desplegar solo deben ser las que existen actualmente. Porque allí aparece una cuando yo realmente no tengo o es una que ya eliminé y aún aparece con saldo y todo 

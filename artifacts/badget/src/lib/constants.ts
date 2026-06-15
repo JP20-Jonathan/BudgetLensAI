@@ -30,6 +30,18 @@ export const PAYMENT_METHODS = [
   '💸 Débito',
   '📱 Billetera digital',
   '🏦 Transferencia',
+  '🔄 PSE',
+];
+
+export const BANKS = [
+  'Bancolombia',
+  'NU Bank',
+  'Lulo Bank',
+  'BBVA',
+  'Davivienda',
+  'Banco de Bogotá',
+  'Colpatria',
+  'Scotiabank',
 ];
 
 export const CARD_COLORS: { key: string; label: string; css: string }[] = [
@@ -44,13 +56,18 @@ export const CARD_COLORS: { key: string; label: string; css: string }[] = [
 ];
 
 export type CardType = 'credito' | 'debito' | 'digital' | 'efectivo';
+export type CardFranchise = 'visa' | 'mastercard';
 
 export interface Card {
   id: number;
   name: string;
   type: CardType;
+  accountType?: string;
   bank: string;
   lastFour?: string;
+  franchise?: CardFranchise;
+  showName?: boolean;
+  showBalance?: boolean;
   color: string;
   balance: number;
   limit?: number | null;
@@ -67,6 +84,7 @@ export interface Registro {
   amount: number;
   minAmount?: number | null;
   maxAmount?: number | null;
+  varConsumed?: number | null;
   frequency: string;
   customDays?: number | null;
   date: string;
@@ -79,6 +97,10 @@ export interface Registro {
   month: string;
   paid?: boolean;
   paidAt?: string | null;
+  paidMethod?: string | null;
+  suspended?: boolean;
+  suspendedReason?: string | null;
+  suspendedUntil?: string | null;
   createdAt: string;
   updatedAt?: string;
   importedAt?: string;

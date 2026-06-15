@@ -4,18 +4,29 @@ import type { Registro, Card } from '../lib/constants';
 import { fCOP, monthlyCost, nowMonth, daysUntil, fDate, getCatEmoji } from '../lib/utils';
 import ExpenseItem from '../components/ExpenseItem';
 
+type Page = 'dashboard' | 'gastos' | 'presupuesto' | 'ingresos' | 'tarjetas';
+
 interface Props {
   registros: Registro[];
   cards: Card[];
   onEdit: (id: number) => void;
   onDelete: (id: number) => void;
   onTogglePaid: (id: number) => void;
+  onUnmarkPaid?: (id: number) => void;
+  onSuspend?: (id: number) => void;
+  onReactivate?: (id: number) => void;
   onNew: () => void;
+  onNavigateTo?: (page: Page) => void;
+  onHoverRecord?: (r: Registro | null) => void;
 }
 
 const COLORS = { fijo: '#34d399', variable: '#fbbf24', imprevisto: '#f87171', ingreso: '#4f8ef7' };
 
-export default function Dashboard({ registros, cards, onEdit, onDelete, onTogglePaid, onNew }: Props) {
+export default function Dashboard({
+  registros, cards, onEdit, onDelete, onTogglePaid,
+  onUnmarkPaid, onSuspend, onReactivate,
+  onNew, onNavigateTo, onHoverRecord,
+}: Props) {
   const fijoSum = useMemo(() => registros.filter(r => r.type === 'fijo').reduce((s, r) => s + monthlyCost(r), 0), [registros]);
   const varSum  = useMemo(() => registros.filter(r => r.type === 'variable').reduce((s, r) => s + monthlyCost(r), 0), [registros]);
   const ingSum  = useMemo(() => registros.filter(r => r.type === 'ingreso' && r.month === nowMonth).reduce((s, r) => s + r.amount, 0), [registros]);
@@ -23,13 +34,13 @@ export default function Dashboard({ registros, cards, onEdit, onDelete, onToggle
   const total   = fijoSum + varSum;
   const pFijo   = total ? Math.round(fijoSum / total * 100) : 0;
   const pVar    = total ? Math.round(varSum / total * 100) : 0;
+  const ingCount = registros.filter(r => r.type === 'ingreso' && r.month === nowMonth).length;
 
   const recientes = useMemo(() => [...registros].slice(0, 5), [registros]);
 
-  /* overdue / pending payments */
   const pendientes = useMemo(() => {
     return registros
-      .filter(r => r.type !== 'ingreso' && !r.paid && !r.noDate && r.date && daysUntil(r.date) <= 3)
+      .filter(r => r.type !== 'ingreso' && !r.paid && !r.suspended && !r.noDate && r.date && daysUntil(r.date) <= 3)
       .map(r => ({ ...r, days: daysUntil(r.date) }))
       .sort((a, b) => a.days - b.days);
   }, [registros]);
@@ -38,7 +49,7 @@ export default function Dashboard({ registros, cards, onEdit, onDelete, onToggle
 
   const proximos = useMemo(() =>
     registros
-      .filter(r => (r.type === 'fijo' || r.type === 'variable') && !r.noDate && r.date && !r.paid)
+      .filter(r => (r.type === 'fijo' || r.type === 'variable') && !r.noDate && r.date && !r.paid && !r.suspended)
       .map(r => ({ ...r, days: daysUntil(r.date) }))
       .sort((a, b) => a.days - b.days)
       .slice(0, 6),
@@ -62,50 +73,56 @@ export default function Dashboard({ registros, cards, onEdit, onDelete, onToggle
   return (
     <div className="section active" id="sec-dashboard">
 
-      {/* ── Overdue alert banner ── */}
       {overdueCount > 0 && (
-        <div className="alert-banner">
+        <div
+          className="alert-banner"
+          style={{ cursor: onNavigateTo ? 'pointer' : 'default' }}
+          onClick={() => onNavigateTo?.('gastos')}
+          title="Ver en Mis Gastos"
+        >
           <span className="alert-ico">⏰</span>
           <div>
             <div style={{ fontWeight: 700, fontSize: '.9rem' }}>
-              {overdueCount === 1
-                ? '1 pago vencido sin marcar'
-                : `${overdueCount} pagos vencidos sin marcar`}
+              {overdueCount === 1 ? '1 pago vencido sin marcar' : `${overdueCount} pagos vencidos sin marcar`}
             </div>
             <div style={{ fontSize: '.78rem', color: 'var(--t2)', marginTop: 2 }}>
               {pendientes.filter(r => r.days < 0).map(r => r.name).join(', ')}
             </div>
           </div>
           <div style={{ marginLeft: 'auto', fontSize: '.75rem', color: 'var(--red)', fontWeight: 700 }}>
-            ↓ ver abajo
+            {onNavigateTo ? 'Ver → ' : '↓ ver abajo'}
           </div>
         </div>
       )}
 
-      {/* Stats */}
+      {/* Stat cards — clickable */}
       <div className="stats-row">
-        <div className="stat c-blue">
+        <button className="stat c-blue stat-clickable" onClick={() => onNavigateTo?.('gastos')} title="Ver gastos fijos">
           <div className="stat-label">Gastos fijos/mes</div>
           <div className="stat-value"><span className="currency">$</span>{fCOP(fijoSum)}</div>
           <div className="stat-sub">Pagos obligatorios recurrentes</div>
-        </div>
-        <div className="stat c-amber">
+          {onNavigateTo && <div className="stat-nav-hint">Ver detalles →</div>}
+        </button>
+        <button className="stat c-amber stat-clickable" onClick={() => onNavigateTo?.('gastos')} title="Ver gastos variables">
           <div className="stat-label">Variables/mes</div>
           <div className="stat-value"><span className="currency">$</span>{fCOP(varSum)}</div>
           <div className="stat-sub">Estimado de gastos flexibles</div>
-        </div>
-        <div className="stat c-green">
+          {onNavigateTo && <div className="stat-nav-hint">Ver detalles →</div>}
+        </button>
+        <button className="stat c-green stat-clickable" onClick={() => onNavigateTo?.('ingresos')} title="Ver ingresos">
           <div className="stat-label">Ingresos este mes</div>
           <div className="stat-value"><span className="currency">$</span>{fCOP(ingSum)}</div>
-          <div className="stat-sub">{registros.filter(r => r.type === 'ingreso' && r.month === nowMonth).length} fuentes</div>
-        </div>
-        <div className="stat c-violet">
+          <div className="stat-sub">{ingCount} {ingCount === 1 ? 'fuente' : 'fuentes'}</div>
+          {onNavigateTo && <div className="stat-nav-hint">Ver detalles →</div>}
+        </button>
+        <button className="stat c-violet stat-clickable" onClick={() => onNavigateTo?.('gastos')} title="Ver resumen">
           <div className="stat-label">Balance proyectado</div>
           <div className="stat-value"><span className="currency">$</span>{fCOP(Math.abs(balance))}</div>
           <div className="stat-sub" style={{ color: balance >= 0 ? 'var(--green)' : 'var(--red)' }}>
             {balance >= 0 ? 'Proyección positiva ✅' : 'Gastos > Ingresos ⚠️'}
           </div>
-        </div>
+          {onNavigateTo && <div className="stat-nav-hint">Ver detalles →</div>}
+        </button>
       </div>
 
       {/* Charts row */}
@@ -168,13 +185,15 @@ export default function Dashboard({ registros, cards, onEdit, onDelete, onToggle
                 <div className="empty-s">Agrega tu primer pago</div>
               </div>
             ) : recientes.map(r => (
-              <ExpenseItem key={r.id} r={r} onEdit={onEdit} onDelete={onDelete} cards={cards} compact />
+              <ExpenseItem
+                key={r.id} r={r} onEdit={onEdit} onDelete={onDelete}
+                cards={cards} compact onHover={onHoverRecord}
+              />
             ))}
           </div>
         </div>
       </div>
 
-      {/* Category bar chart */}
       {catData.length > 0 && (
         <div className="card mb16">
           <div className="card-head"><span className="card-title">📊 Gasto mensual por categoría</span></div>
@@ -198,7 +217,7 @@ export default function Dashboard({ registros, cards, onEdit, onDelete, onToggle
         </div>
       )}
 
-      {/* Upcoming / Pending */}
+      {/* Upcoming payments */}
       <div className="card mb16">
         <div className="card-head">
           <span className="card-title">⏰ Próximos pagos obligatorios</span>
@@ -217,9 +236,20 @@ export default function Dashboard({ registros, cards, onEdit, onDelete, onToggle
             const label = d < 0 ? `Vencido hace ${Math.abs(d)}d` : d === 0 ? 'Hoy' : `En ${d}d`;
             const linkedCard = cards.find(c => c.id === r.cardId);
             return (
-              <div key={r.id} className={`expense-item${d < 0 ? ' ei-overdue' : ''}`}>
-                <button className={`paid-toggle${r.paid ? ' is-paid' : ''}`} onClick={() => onTogglePaid(r.id)} title="Marcar como pagado">
-                  {r.paid ? '✅' : (d < 0 ? '⚠️' : '⬜')}
+              <div
+                key={r.id}
+                className={`expense-item${d < 0 ? ' ei-overdue' : ''}`}
+                style={{ cursor: onNavigateTo ? 'pointer' : 'default' }}
+                onMouseEnter={() => onHoverRecord?.(r)}
+                onMouseLeave={() => onHoverRecord?.(null)}
+                onClick={() => d < 0 && onNavigateTo?.('gastos')}
+              >
+                <button
+                  className={`paid-toggle${r.paid ? ' is-paid' : ''}${d < 0 ? ' is-overdue' : ''}`}
+                  onClick={e => { e.stopPropagation(); onTogglePaid(r.id); }}
+                  title="Marcar como pagado"
+                >
+                  {r.paid ? '✓' : (d < 0 ? '!' : '○')}
                 </button>
                 <div className="ei-icon">{getCatEmoji(r.category)}</div>
                 <div className="ei-info">
