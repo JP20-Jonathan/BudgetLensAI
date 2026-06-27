@@ -50,15 +50,17 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
   const overlayRef              = useRef<HTMLDivElement>(null);
 
   const isIngreso = type === 'ingreso';
+  const isVariable = type === 'variable';
+  const showFreq = type === 'fijo';
 
   useEffect(() => {
     if (!open) return;
     if (editing) {
       setType(editing.type);
       setName(editing.name);
-      setFreq(editing.frequency || 'mensual');
+      setFreq(editing.type === 'variable' ? 'mensual' : (editing.frequency || 'mensual'));
       setCD(editing.customDays?.toString() || '');
-      setRange(!!(editing.minAmount && editing.maxAmount));
+      setRange(!!(editing.minAmount && editing.maxAmount) && editing.type !== 'variable');
       setAmount(editing.amount ? '$' + parseInt(editing.amount.toString()).toLocaleString('es-CO') : '');
       setMin(editing.minAmount ? '$' + parseInt(editing.minAmount.toString()).toLocaleString('es-CO') : '');
       setMax(editing.maxAmount ? '$' + parseInt(editing.maxAmount.toString()).toLocaleString('es-CO') : '');
@@ -78,29 +80,29 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
     }
   }, [open, editing, defaultType, cards]);
 
-  const showFreq = type === 'fijo' || type === 'variable';
   const minNum = parseAmount(minAmt);
   const maxNum = parseAmount(maxAmt);
-  const avgHint = useRange && minNum && maxNum ? `Promedio: $${Math.round((minNum + maxNum) / 2).toLocaleString('es-CO')}` : '';
 
   async function handleSave() {
     if (!name.trim()) return;
     const amtNum = parseAmount(amount);
-    if (!amtNum && !(useRange && minNum && maxNum)) return;
+    if (!amtNum) return;
     if (!category && !isIngreso) return;
-    if (freq === 'custom' && !customDays) return;
+    if (showFreq && freq === 'custom' && !customDays) return;
     setSaving(true);
     try {
-      const finalAmt = useRange ? Math.round((minNum + maxNum) / 2) : amtNum;
-      const d = noDate ? today() : (date || today());
+      const finalAmt = amtNum;
+      const d = isVariable ? today() : (noDate ? today() : (date || today()));
       const data = {
         type, name: name.trim(),
         amount: finalAmt,
-        minAmount: useRange ? minNum : null,
-        maxAmount: useRange ? maxNum : null,
-        frequency: freq,
-        customDays: freq === 'custom' ? parseInt(customDays) || null : null,
-        date: d, noDate,
+        minAmount: null,
+        maxAmount: null,
+        varConsumed: isVariable ? 0 : null,
+        frequency: isVariable ? 'mensual' : freq,
+        customDays: showFreq && freq === 'custom' ? parseInt(customDays) || null : null,
+        date: d,
+        noDate: isVariable ? true : noDate,
         category: isIngreso ? null : (category || null),
         paymentMethod: method || null,
         cardId: cardId || null,
@@ -123,7 +125,6 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
     { t: 'ingreso',    label: '🔵 Ingreso',    cls: 'active-ingreso' },
   ];
 
-  const dateLabel = type === 'imprevisto' ? 'Fecha estimada de pago' : isIngreso ? 'Fecha de ingreso' : 'Próximo pago';
   const nameLabel = isIngreso ? 'Concepto' : 'Nombre';
 
   return (
@@ -180,50 +181,28 @@ export default function AddModal({ open, onClose, onSave, onUpdate, editing, def
             </div>
           )}
 
-          {type === 'variable' && (
-            <div className="form-group">
-              <label className="form-label">¿Tiene rango de precio?</label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--t2)', fontSize: '.87rem', cursor: 'pointer' }}>
-                <input type="checkbox" checked={useRange} onChange={e => setRange(e.target.checked)} />
-                Sí, tiene un rango estimado (ej: $12.000–$20.000)
-              </label>
-              {useRange && (
-                <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
-                  <div style={{ flex: 1 }}>
-                    <label className="form-label">Mínimo</label>
-                    <AmountInput id="fMin" placeholder="$0" value={minAmt} onChange={setMin} />
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <label className="form-label">Máximo</label>
-                    <AmountInput id="fMax" placeholder="$0" value={maxAmt} onChange={setMax} />
-                  </div>
+          <div className="form-group">
+            <label className="form-label">{isIngreso ? 'Monto recibido' : isVariable ? 'Límite mensual' : 'Monto'} <span className="req">*</span></label>
+            <AmountInput id="fAmount" placeholder="$0" value={amount} onChange={setAmount} />
+            {isVariable && <div className="form-hint">Las variables quedan fijas en frecuencia mensual y sin fecha límite.</div>}
+          </div>
+
+          {!isVariable && (
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label">{type === 'imprevisto' ? 'Fecha estimada de pago' : isIngreso ? 'Fecha de ingreso' : 'Próximo pago'}</label>
+                <input className="form-input" type="date" value={date} disabled={noDate} onChange={e => setDate(e.target.value)} />
+              </div>
+              {showFreq && (
+                <div className="form-group" style={{ display: 'flex', alignItems: 'flex-end' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--t2)', fontSize: '.82rem', cursor: 'pointer', paddingBottom: 10 }}>
+                    <input type="checkbox" checked={noDate} onChange={e => setNoDate(e.target.checked)} />
+                    Sin fecha fija
+                  </label>
                 </div>
               )}
             </div>
           )}
-
-          {!useRange && (
-            <div className="form-group">
-              <label className="form-label">{isIngreso ? 'Monto recibido' : 'Monto'} <span className="req">*</span></label>
-              <AmountInput id="fAmount" placeholder="$0" value={amount} onChange={setAmount} />
-              {avgHint && <div className="form-hint">{avgHint}</div>}
-            </div>
-          )}
-
-          <div className="form-row">
-            <div className="form-group">
-              <label className="form-label">{dateLabel}</label>
-              <input className="form-input" type="date" value={date} disabled={noDate} onChange={e => setDate(e.target.value)} />
-            </div>
-            {showFreq && (
-              <div className="form-group" style={{ display: 'flex', alignItems: 'flex-end' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--t2)', fontSize: '.82rem', cursor: 'pointer', paddingBottom: 10 }}>
-                  <input type="checkbox" checked={noDate} onChange={e => setNoDate(e.target.checked)} />
-                  Sin fecha fija
-                </label>
-              </div>
-            )}
-          </div>
 
           {/* Category — hidden for ingresos */}
           {!isIngreso && (

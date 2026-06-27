@@ -89,9 +89,10 @@ export default function ExpenseItem({
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const amt = r.minAmount && r.maxAmount
-    ? `$${fCOP(r.minAmount)}–$${fCOP(r.maxAmount)}`
-    : `$${fCOP(r.amount)}`;
+  const amt = `$${fCOP(r.amount)}`;
+  const consumed = r.type === 'variable' ? (r.varConsumed ?? 0) : 0;
+  const remaining = r.type === 'variable' ? Math.max(r.amount - consumed, 0) : 0;
+  const variableComplete = r.type === 'variable' && consumed >= r.amount;
 
   const linkedCard = cards?.find(c => c.id === r.cardId);
   const isExpense  = r.type !== 'ingreso';
@@ -132,11 +133,15 @@ export default function ExpenseItem({
       {/* Paid toggle — unpaid items get a pulsing ring */}
       {!selectMode && onTogglePaid && isExpense && !isSuspended && (
         <button
-          className={`paid-toggle${isPaid ? ' is-paid' : ''}${isOverdue ? ' is-overdue' : ''}${isUrgent ? ' is-urgent' : ''}`}
+          className={`paid-toggle${isPaid || variableComplete ? ' is-paid' : ''}${isOverdue ? ' is-overdue' : ''}${isUrgent ? ' is-urgent' : ''}`}
           onClick={() => onTogglePaid(r.id)}
-          title={isPaid ? 'Ver opciones' : 'Marcar como pagado'}
+          title={r.type === 'variable'
+            ? 'Registrar abono'
+            : isPaid
+              ? 'Ver opciones'
+              : 'Marcar como pagado'}
         >
-          {isPaid ? '✓' : isOverdue ? '!' : '○'}
+          {r.type === 'variable' ? (variableComplete ? '✓' : '+') : isPaid ? '✓' : isOverdue ? '!' : '○'}
         </button>
       )}
 
@@ -156,6 +161,11 @@ export default function ExpenseItem({
                 {isOverdue ? '⏰ ' : isUrgent ? '⚡ ' : ''}{fDate(r.date)}
               </span>
             : r.type !== 'ingreso' && <span style={{ color: 'var(--t3)' }}>Sin fecha fija</span>}
+          {r.type === 'variable' && (
+            <span style={{ color: variableComplete ? 'var(--green)' : 'var(--amber)', fontWeight: 700 }}>
+              {fCOP(consumed)} abonado de {fCOP(r.amount)}{remaining > 0 ? ` · faltan ${fCOP(remaining)}` : ''}
+            </span>
+          )}
           {linkedCard && (
             <span style={{
               background: 'rgba(79,142,247,.12)', color: 'var(--blue)',

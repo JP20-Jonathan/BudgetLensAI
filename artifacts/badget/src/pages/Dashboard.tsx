@@ -40,7 +40,7 @@ export default function Dashboard({
 
   const pendientes = useMemo(() => {
     return registros
-      .filter(r => r.type !== 'ingreso' && !r.paid && !r.suspended && !r.noDate && r.date && daysUntil(r.date) <= 3)
+      .filter(r => r.type === 'fijo' && !r.paid && !r.suspended && !r.noDate && r.date && daysUntil(r.date) <= 3)
       .map(r => ({ ...r, days: daysUntil(r.date) }))
       .sort((a, b) => a.days - b.days);
   }, [registros]);
@@ -49,7 +49,7 @@ export default function Dashboard({
 
   const proximos = useMemo(() =>
     registros
-      .filter(r => (r.type === 'fijo' || r.type === 'variable') && !r.noDate && r.date && !r.paid && !r.suspended)
+      .filter(r => r.type === 'fijo' && !r.noDate && r.date && !r.paid && !r.suspended)
       .map(r => ({ ...r, days: daysUntil(r.date) }))
       .sort((a, b) => a.days - b.days)
       .slice(0, 6),

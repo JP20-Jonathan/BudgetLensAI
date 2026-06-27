@@ -20,6 +20,7 @@ interface StoreCtx {
   deleteRegistro: (id: number) => Promise<void>;
   bulkDeleteRegistros: (ids: number[]) => Promise<void>;
   markPaid: (id: number, paymentMethod?: string) => Promise<void>;
+  registerVariableAbono: (id: number, amount: number, paymentMethod?: string) => Promise<void>;
   unmarkPaid: (id: number) => Promise<void>;
   suspendRegistro: (id: number, reason: string, until: string) => Promise<void>;
   reactivateRegistro: (id: number) => Promise<void>;
@@ -116,6 +117,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await refresh();
   }, [registros, refresh, toast]);
 
+  const registerVariableAbono = useCallback(async (id: number, amount: number, paymentMethod?: string) => {
+    const r = registros.find(x => x.id === id);
+    if (!r || r.type !== 'variable') return;
+    const abono = Math.max(0, Math.round(amount));
+    if (!abono) return;
+
+    const consumed = r.varConsumed ?? 0;
+    const nextConsumed = Math.min(r.amount, consumed + abono);
+    await DB.put({
+      ...r,
+      varConsumed: nextConsumed,
+      paidMethod: paymentMethod || r.paidMethod || null,
+    });
+    await refresh();
+    toast(nextConsumed >= r.amount
+      ? '✅ Variable completada para este mes'
+      : `✅ Abono registrado: $${abono.toLocaleString('es-CO')}`);
+  }, [registros, refresh, toast]);
+
   const unmarkPaid = useCallback(async (id: number) => {
     const r = registros.find(x => x.id === id);
     if (!r) return;
@@ -183,7 +203,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     <Ctx.Provider value={{
       registros, cards, loading, refresh,
       addRegistro, updateRegistro, deleteRegistro, bulkDeleteRegistros,
-      markPaid, unmarkPaid, suspendRegistro, reactivateRegistro,
+      markPaid, registerVariableAbono, unmarkPaid, suspendRegistro, reactivateRegistro,
       addCard, updateCard, deleteCard,
       toasts, toast, exportData, importData,
     }}>

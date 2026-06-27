@@ -80,13 +80,15 @@ export default function Gastos({
 
   /* Este mes — split into meaningful sections */
   const thisMonthAll = useMemo(() => registros.filter(r => r.month === nowMonth), [registros]);
+  const fixedThisMonth = useMemo(() => thisMonthAll.filter(r => r.type === 'fijo'), [thisMonthAll]);
+  const variableThisMonth = useMemo(() => thisMonthAll.filter(r => r.type === 'variable'), [thisMonthAll]);
 
   const suspendedItems = useMemo(() =>
-    thisMonthAll.filter(r => r.suspended && (r.type === 'fijo' || r.type === 'variable')), [thisMonthAll]);
+    thisMonthAll.filter(r => r.suspended && r.type !== 'ingreso'), [thisMonthAll]);
 
   const pendingFijoVar = useMemo(() =>
-    thisMonthAll.filter(r => !r.paid && !r.suspended && (r.type === 'fijo' || r.type === 'variable')),
-    [thisMonthAll]);
+    fixedThisMonth.filter(r => !r.paid && !r.suspended),
+    [fixedThisMonth]);
 
   const nearDueItems = useMemo(() =>
     pendingFijoVar.filter(r => !r.noDate && r.date && daysUntil(r.date) < NEAR_DUE_DAYS)
@@ -107,8 +109,12 @@ export default function Gastos({
     [thisMonthAll]);
 
   const paidItems = useMemo(() =>
-    thisMonthAll.filter(r => r.paid),
-    [thisMonthAll]);
+    fixedThisMonth.filter(r => r.paid),
+    [fixedThisMonth]);
+
+  const variableConsumed = useMemo(() =>
+    variableThisMonth.reduce((sum, r) => sum + (r.varConsumed ?? 0), 0),
+    [variableThisMonth]);
 
   /* Stats */
   const fijoSum = useMemo(() => registros.filter(r => r.type === 'fijo' && !r.suspended).reduce((s, r) => s + monthlyCost(r), 0), [registros]);
@@ -220,8 +226,9 @@ export default function Gastos({
           <div className="sb-lbl">Fijos/mes</div>
         </div>
         <div className="sb-item">
-          <div className="sb-val" style={{ color: 'var(--amber)' }}>${fCOP(varSum)}</div>
-          <div className="sb-lbl">Variables/mes</div>
+          <div className="sb-val" style={{ color: 'var(--amber)' }}>${fCOP(variableConsumed)}</div>
+          <div className="sb-lbl">Variables abonadas</div>
+          <div className="stat-sub">de ${fCOP(varSum)} de límite</div>
         </div>
         <div className="sb-item">
           <div className="sb-val" style={{ color: pendingCount > 0 ? 'var(--red)' : 'var(--green)' }}>
@@ -302,6 +309,16 @@ export default function Gastos({
             </div>
           )}
 
+          {/* Variables */}
+          {variableThisMonth.length > 0 && (
+            <div className="card mb12">
+              <SectionHeader title="🟡 Variables del mes" count={variableThisMonth.length} accent="var(--amber)" />
+              <div className="card-body p0">
+                <ItemList items={variableThisMonth} />
+              </div>
+            </div>
+          )}
+
           {/* Ingresos del mes — separate card */}
           {ingresosThisMes.length > 0 && (
             <div className="card mb12 ingresos-card">
@@ -345,7 +362,7 @@ export default function Gastos({
           {paidItems.length > 0 && (
             <div className="card mb12 paid-section">
               <button className="paid-section-header" onClick={() => setShowPaid(v => !v)}>
-                <span>✅ Pagados este mes</span>
+                <span>✅ Fijos pagados este mes</span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: '.82rem', color: 'var(--green)', fontWeight: 700 }}>
                     ${fCOP(paidItems.filter(r => r.type !== 'ingreso').reduce((s, r) => s + r.amount, 0))}
@@ -442,7 +459,38 @@ export default function Gastos({
                 </div>
                 <div className="card mb12">
                   <div className="card-body p0">
-                    <ItemList items={items} />
+                    {items.filter(r => r.type === 'fijo').length > 0 && (
+                      <div className="card mb12">
+                        <SectionHeader title="🟢 Fijos" count={items.filter(r => r.type === 'fijo').length} accent="var(--green)" />
+                        <div className="card-body p0">
+                          <ItemList items={items.filter(r => r.type === 'fijo')} />
+                        </div>
+                      </div>
+                    )}
+                    {items.filter(r => r.type === 'variable').length > 0 && (
+                      <div className="card mb12">
+                        <SectionHeader title="🟡 Variables" count={items.filter(r => r.type === 'variable').length} accent="var(--amber)" />
+                        <div className="card-body p0">
+                          <ItemList items={items.filter(r => r.type === 'variable')} />
+                        </div>
+                      </div>
+                    )}
+                    {items.filter(r => r.type === 'imprevisto').length > 0 && (
+                      <div className="card mb12">
+                        <SectionHeader title="🔴 Imprevistos" count={items.filter(r => r.type === 'imprevisto').length} accent="var(--red)" />
+                        <div className="card-body p0">
+                          <ItemList items={items.filter(r => r.type === 'imprevisto')} />
+                        </div>
+                      </div>
+                    )}
+                    {items.filter(r => r.type === 'ingreso').length > 0 && (
+                      <div className="card mb12 ingresos-card">
+                        <SectionHeader title="🔵 Ingresos" count={items.filter(r => r.type === 'ingreso').length} accent="var(--blue)" />
+                        <div className="card-body p0">
+                          <ItemList items={items.filter(r => r.type === 'ingreso')} showToggle={false} />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

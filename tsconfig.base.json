@@ -2,7 +2,7 @@
   "compilerOptions": {
     "incremental": true,
     "isolatedModules": true,
-    "lib": ["es2022"],
+    "lib": ["es2022", "DOM", "DOM.Iterable"], // Agrego "DOM" y "DOM.Iterable" para generar mapeo con Madge
     "module": "esnext",
     "moduleResolution": "bundler",
     "noEmitOnError": true,
@@ -20,7 +20,7 @@
     "alwaysStrict": true,
     "skipLibCheck": true,
     "target": "es2022",
-    "types": [],
+    "types": ["node"], // Agrego "node" para que TypeScript reconozca los tipos de Node.js
     "customConditions": ["workspace"]
   }
 }

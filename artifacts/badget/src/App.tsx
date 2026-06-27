@@ -26,7 +26,7 @@ function AppInner() {
   const {
     registros, cards, loading,
     addRegistro, updateRegistro, deleteRegistro, bulkDeleteRegistros,
-    markPaid, unmarkPaid, suspendRegistro, reactivateRegistro,
+    markPaid, registerVariableAbono, unmarkPaid, suspendRegistro, reactivateRegistro,
     toast, exportData, importData,
   } = useStore();
 
@@ -51,7 +51,7 @@ function AppInner() {
   const [hoveredRecord, setHoveredRecord] = useState<Registro | null>(null);
 
   const pendingCount = registros.filter(r =>
-    r.type !== 'ingreso' && !r.paid && !r.suspended && !r.noDate && r.date && daysUntil(r.date) <= 0
+    r.type !== 'ingreso' && r.type !== 'variable' && !r.paid && !r.suspended && !r.noDate && r.date && daysUntil(r.date) <= 0
   ).length;
 
   const openNew = useCallback((type: RecordType = 'fijo') => {
@@ -76,10 +76,16 @@ function AppInner() {
     setPayTargetId(id);
   }, [registros]);
 
-  const handleConfirmPay = useCallback(async (id: number, method: string) => {
-    await markPaid(id, method || undefined);
+  const handleConfirmPay = useCallback(async (id: number, method: string, amount?: number) => {
+    const r = registros.find(x => x.id === id);
+    if (!r) return;
+    if (r.type === 'variable') {
+      await registerVariableAbono(id, amount ?? 0, method || undefined);
+    } else {
+      await markPaid(id, method || undefined);
+    }
     setPayTargetId(null);
-  }, [markPaid]);
+  }, [markPaid, registros, registerVariableAbono]);
 
   const handleUnmarkPaid = useCallback(async (id: number) => {
     await unmarkPaid(id);
